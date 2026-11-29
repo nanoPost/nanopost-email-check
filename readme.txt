@@ -16,7 +16,7 @@ WordPress can stop sending email while the rest of your site keeps working. A ho
 
 nanoPost Email Check sends a test email on a schedule and logs each result. It shows a notice in wp-admin when a check fails or the scheduled checks stop running.
 
-A sent email is not always a delivered email. With the optional nanoPost Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive or fails SPF, DKIM or DMARC. The plugin works in full without it.
+A sent email is not always a delivered email. With the optional nanoPost Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC. The plugin works in full without it.
 
 = What to expect =
 
@@ -25,7 +25,7 @@ A sent email is not always a delivered email. With the optional nanoPost Email C
 3. **When sending breaks,** a notice in wp-admin shows the error and links to an explanation of it. With a webhook set, a message also goes to Slack, Google Chat, Discord or another service that accepts a webhook, so the alert does not depend on the email that just failed.
 4. **When it is fixed,** the next passing check clears the notice, and the webhook sends a recovery message.
 5. **If the checks themselves stop,** for example because WP-Cron is not running, a separate notice tells you.
-6. **To know that the email arrived,** turn on Email Canary (optional). Each test email then goes to Email Canary instead of your mailbox. The plugin screen shows whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or fails SPF, DKIM or DMARC.
+6. **To know that the email arrived,** turn on Email Canary (optional). Each test email then goes to Email Canary instead of your mailbox. The plugin screen shows whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC.
 
 = Who it is for =
 
@@ -104,7 +104,7 @@ Only if you turn on Email Canary on the plugin screen. Until then, nothing is se
 
 = What does Email Canary add? =
 
-Email Check can tell you that WordPress accepted the test email. Email Canary checks that it arrived. While it is on, each test email goes to Email Canary instead of the recipient you set. The plugin screen then shows, for each test, whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or does not pass. Type an alert address and click "Turn on Email Canary": a test email goes out at once, and you confirm the address by email. Until you confirm, alerts are off. Email Canary is optional, and the plugin works in full without it. Turn it off on the plugin screen at any time: test emails then go to your recipient again.
+Email Check can tell you that WordPress accepted the test email. Email Canary checks that it arrived. While it is on, each test email goes to Email Canary instead of the recipient you set. The plugin screen then shows, for each test, whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC. Type an alert address and click "Turn on Email Canary": a test email goes out at once, and you confirm the address by email. Until you confirm, alerts are off. Email Canary is optional, and the plugin works in full without it. Turn it off on the plugin screen at any time: test emails then go to your recipient again.
 
 = The notice says the checks have stopped. What does that mean? =
 
