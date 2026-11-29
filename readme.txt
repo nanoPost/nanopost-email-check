@@ -16,6 +16,8 @@ WordPress can stop sending email while the rest of your site keeps working. A ho
 
 nanoPost Email Check sends a test email on a schedule and logs each result. It shows a notice in wp-admin when a check fails or the scheduled checks stop running.
 
+A sent email is not always a delivered email. With the optional Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive. The plugin works in full without it.
+
 = What to expect =
 
 1. **Set up on one screen.** Choose the mailbox for the test emails and how often to check, then press **Send test now** to see a first result.
@@ -23,16 +25,19 @@ nanoPost Email Check sends a test email on a schedule and logs each result. It s
 3. **When sending breaks,** a notice in wp-admin shows the error and links to an explanation of it. With a webhook set, a message also goes to Slack, Google Chat, Discord or another service that accepts a webhook, so the alert does not depend on the email that just failed.
 4. **When it is fixed,** the next passing check clears the notice, and the webhook sends a recovery message.
 5. **If the checks themselves stop,** for example because WP-Cron is not running, a separate notice tells you.
+6. **To know that the email arrived,** turn on Email Canary (optional). Each test email then goes to Email Canary instead of your mailbox. The plugin screen shows whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive.
 
 = Who it is for =
 
 * **Site owners** who want to hear about a mail problem before a customer does.
 * **Shops and lead-form sites,** where a lost order confirmation or enquiry is lost business.
-* **Agencies and maintainers,** who want a message in the team chat when a client site stops sending, and who set up many sites with WP-CLI or `wp-config.php`.
+* **Agencies and maintainers,** who want a message in the team chat when a client site stops sending, and who set up many sites with WP-CLI or `wp-config.php`. One nanoPost account key turns on Email Canary on many sites.
 
 = How it differs from SMTP and email log plugins =
 
 SMTP and email log plugins send and record the site's real mail, and some of them alert when a message fails. Those logs and alerts concern messages the site actually sends. Email Check sends its own test on a schedule, so it can check on a day the site sends nothing else, and it tells you when the tests themselves have stopped. The test goes through `wp_mail()`, so an SMTP plugin that handles `wp_mail()` sends it through its configured mailer. Email Check does not replace or configure the mailer.
+
+An email log shows what the site sent. With the optional Email Canary turned on, Email Check also shows whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results.
 
 = Features =
 
@@ -41,6 +46,7 @@ SMTP and email log plugins send and record the site's real mail, and some of the
 * **Result log:** the last 30 results, with the time, what started the check (the schedule, a user or WP-CLI), pass or fail, the recipient and the error text.
 * **Notice when a check fails,** for administrators, with the error and a link that explains it. It clears by itself when the next check passes. Each user can dismiss it, and a new failure shows it again.
 * **Notice when the checks stop:** if no scheduled check has finished for twice the interval. The usual causes are WP-Cron not running, or a check that crashes with a PHP error.
+* **Optional Email Canary:** turn it on (opt-in) to see whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results, in the log, in a notice and in Site Health, and to get an email when a test email does not arrive.
 * **Optional chat alerts:** post failures to Slack, Google Chat, Discord or any service that accepts a webhook, so you can receive alerts even when WordPress cannot send email. It also sends a recovery message when a check passes after a failure.
 * **Send test alert:** check the webhook without waiting for a real failure.
 * **Troubleshooting help:** links from failed or stopped checks to help pages on nanopo.st, including an error decoder.
@@ -48,14 +54,13 @@ SMTP and email log plugins send and record the site's real mail, and some of the
 * **Settings in code:** set the recipient, interval and webhook URL in `wp-config.php`. The plugin screen shows them read-only.
 * **Mailer shown:** each result records how the site sends: SMTP server and port, PHP `mail()`, or another plugin, and which plugin set it up. When PHP `mail()` fails because the sendmail program is missing, the error says so.
 * **Multisite:** each site runs its own checks, with its own settings, log and notices.
-* **Optional Email Canary:** turn it on (opt-in) to see whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results, in the log, in a notice and in Site Health, and to get an email when a test email does not arrive.
 * **No outside requests** unless you set a webhook or turn on Email Canary.
 
 = What a pass means =
 
 Each check sends a short test message through `wp_mail()`, WordPress's email function. The plugin records whether the call succeeded. If it fails, the log includes any error text reported through `wp_mail_failed`, such as `SMTP Error: Could not authenticate.`
 
-A successful check does not confirm delivery. Check the recipient mailbox to make sure the test message arrived.
+A successful check does not confirm delivery. Check the recipient mailbox to make sure the test message arrived, or turn on Email Canary (optional), which checks the arrival of each test email for you.
 
 The plugin screen is at **Tools > Email Check**.
 
