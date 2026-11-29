@@ -16,7 +16,7 @@ WordPress can stop sending email while the rest of your site keeps working. A ho
 
 nanoPost Email Check sends a test email on a schedule and logs each result. It shows a notice in wp-admin when a check fails or the scheduled checks stop running.
 
-A sent email is not always a delivered email. With the optional Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive. The plugin works in full without it.
+A sent email is not always a delivered email. With the optional nanoPost Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive or fails SPF, DKIM or DMARC. The plugin works in full without it.
 
 = What to expect =
 
@@ -25,13 +25,13 @@ A sent email is not always a delivered email. With the optional Email Canary ser
 3. **When sending breaks,** a notice in wp-admin shows the error and links to an explanation of it. With a webhook set, a message also goes to Slack, Google Chat, Discord or another service that accepts a webhook, so the alert does not depend on the email that just failed.
 4. **When it is fixed,** the next passing check clears the notice, and the webhook sends a recovery message.
 5. **If the checks themselves stop,** for example because WP-Cron is not running, a separate notice tells you.
-6. **To know that the email arrived,** turn on Email Canary (optional). Each test email then goes to Email Canary instead of your mailbox. The plugin screen shows whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive.
+6. **To know that the email arrived,** turn on Email Canary (optional). Each test email then goes to Email Canary instead of your mailbox. The plugin screen shows whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or fails SPF, DKIM or DMARC.
 
 = Who it is for =
 
 * **Site owners** who want to hear about a mail problem before a customer does.
 * **Shops and lead-form sites,** where a lost order confirmation or enquiry is lost business.
-* **Agencies and maintainers,** who want a message in the team chat when a client site stops sending, and who set up many sites with WP-CLI or `wp-config.php`. One nanoPost account key turns on Email Canary on many sites.
+* **Agencies and maintainers,** who want a message in the team chat when a client site stops sending, and who set up many sites with WP-CLI or `wp-config.php`. One nanoPost account key turns on Email Canary on each of your sites, without an alert address on each.
 
 = How it differs from SMTP and email log plugins =
 
