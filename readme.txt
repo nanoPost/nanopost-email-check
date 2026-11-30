@@ -8,15 +8,17 @@ Stable tag: 1.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Email not sending? Run scheduled email tests, log each result and get admin notices when a check fails or scheduled checks stop running.
+Keep watch on your WordPress email with scheduled tests, a result log and failure alerts in wp-admin or your team chat.
 
 == Description ==
 
-WordPress can stop sending email while the rest of your site keeps working. A host might disable PHP's `mail()` function, an SMTP password might change, or a plugin update might reset your mail settings. You may only notice when a customer reports a missing order confirmation.
+WordPress can stop sending email while the rest of your site keeps working. A changed SMTP password, a host setting or a plugin update is enough. You may only notice when a customer reports a missing order confirmation.
 
-nanoPost Email Check sends a test email on a schedule and logs each result. It shows a notice in wp-admin when a check fails or the scheduled checks stop running.
+The nanoPost Email Check plugin sends a test email on a schedule and logs each result. It shows a notice in wp-admin when a check fails or the scheduled checks stop running. Add a webhook, and a failed check also posts an alert to Slack, Google Chat or Discord.
 
-A sent email is not always a delivered email. With the optional nanoPost Email Canary service turned on, each test email goes to nanoPost, which checks that it arrived, shows its SPF, DKIM and DMARC results, and emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC. The plugin works in full without it.
+Add the optional nanoPost Email Canary service for proof of arrival and email alerts from outside your site. It checks that each test arrives at nanoPost and shows its SPF, DKIM and DMARC results in wp-admin. When a test goes missing or an authentication check stops passing, Email Canary emails you through its own mail service, independently of the system being tested. Alerts start when you confirm your alert address, or at once with a nanoPost account key.
+
+The plugin is free, with no paid version. Email Canary is free in this early period.
 
 = What to expect =
 
@@ -35,7 +37,7 @@ A sent email is not always a delivered email. With the optional nanoPost Email C
 
 = How it differs from SMTP and email log plugins =
 
-SMTP and email log plugins send and record the site's real mail, and some of them alert when a message fails. Those logs and alerts concern messages the site actually sends. Email Check sends its own test on a schedule, so it can check on a day the site sends nothing else, and it tells you when the tests themselves have stopped. The test goes through `wp_mail()`, so an SMTP plugin that handles `wp_mail()` sends it through its configured mailer. Email Check does not replace or configure the mailer.
+SMTP and email log plugins send and record the site's real mail, and some of them alert when a message fails. Those logs and alerts concern messages the site actually sends. Email Check sends its own test on a schedule, so it can check on a day the site sends nothing else, and it tells you when the tests themselves have stopped. Email Check works alongside your existing SMTP plugin, sending its tests through `wp_mail()` and the mailer you already use.
 
 An email log shows what the site sent. With the optional Email Canary turned on, Email Check also shows whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results.
 
@@ -63,8 +65,6 @@ Each check sends a short test message through `wp_mail()`, WordPress's email fun
 A successful check does not confirm delivery. Check the recipient mailbox to make sure the test message arrived, or turn on Email Canary (optional), which checks the arrival of each test email for you.
 
 The plugin screen is at **Tools > Email Check**.
-
-The plugin is free, with no paid version. Email Canary, the optional service, is free in this early period.
 
 Full documentation: [nanopo.st/email-check-plugin](https://nanopo.st/email-check-plugin/). Source code: [GitHub](https://github.com/nanoPost/nanopost-email-check).
 
