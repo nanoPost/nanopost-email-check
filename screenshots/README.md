@@ -34,6 +34,10 @@ Environment: `SHOT_BASE` (default `http://localhost:8888`), `SHOT_USER` (`admin`
 
 Captions in `readme.txt` under `== Screenshots ==` must match the `wporg-N` entries.
 
+`screenshot-2.png` and `screenshot-3.png` are drawings, not captures: the path to Email Canary
+and the timeline, the same images as on https://nanopo.st/email-check-plugin/how-it-works/.
+This tool does not make them. Replace the files by hand when the drawings on the site change.
+
 ## Spec entry
 
 | Key              | Meaning                                                                    |

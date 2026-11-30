@@ -195,9 +195,11 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 == Screenshots ==
 
 1. The plugin screen at Tools > Email Check: the Email Check and Email Canary areas, the settings and the recent tests.
-2. The notice in wp-admin when the site could not send its test email, with a link to decode the error.
-3. The notice when scheduled tests have stopped running.
-4. An alert in a chat app when the site could not send its test email, sent through the optional webhook.
+2. With the optional Email Canary on: the test email goes from Email Check through your mail service to Email Canary, nanoPost's receiving server, which records its arrival and its SPF, DKIM and DMARC results.
+3. Email Canary over time: tests arrive, one does not arrive and an alert goes out, reminders by email follow after 1, 3 and 7 days, and one message says when the tests arrive again.
+4. The notice in wp-admin when the site could not send its test email, with a link to decode the error.
+5. The notice when scheduled tests have stopped running.
+6. An alert in a chat app when the site could not send its test email, sent through the optional webhook.
 
 == Changelog ==
 

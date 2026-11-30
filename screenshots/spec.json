@@ -39,8 +39,8 @@
 			]
 		},
 		{
-			"id": "wporg-2",
-			"out": ".wordpress-org/screenshot-2.png",
+			"id": "wporg-4",
+			"out": ".wordpress-org/screenshot-4.png",
 			"width": 1280,
 			"path": "/wp-admin/index.php",
 			"setup": [
@@ -53,8 +53,8 @@
 			"alt": "A red admin notice on the Dashboard: Email Check: this site could not send its test email, with the SMTP error and links."
 		},
 		{
-			"id": "wporg-3",
-			"out": ".wordpress-org/screenshot-3.png",
+			"id": "wporg-5",
+			"out": ".wordpress-org/screenshot-5.png",
 			"width": 1280,
 			"path": "/wp-admin/index.php",
 			"setup": [
@@ -71,8 +71,8 @@
 			"alt": "A yellow admin notice on the Dashboard: Email Check: scheduled tests have stopped, with a WP-Cron note and links."
 		},
 		{
-			"id": "wporg-4",
-			"out": ".wordpress-org/screenshot-4.png",
+			"id": "wporg-6",
+			"out": ".wordpress-org/screenshot-6.png",
 			"width": 1280,
 			"html": "screenshots/alert.html",
 			"data": "wp eval-file wp-content/plugins/nanopost-email-check/screenshots/scenes.php alert",
