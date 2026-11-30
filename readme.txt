@@ -48,7 +48,7 @@ An email log shows what the site sent. With the optional Email Canary turned on,
 * **Result log:** the last 30 results, with the time, what started the check (the schedule, a user or WP-CLI), pass or fail, the recipient and the error text.
 * **Notice when a check fails,** for administrators, with the error and a link that explains it. It clears by itself when the next check passes. Each user can dismiss it, and a new failure shows it again.
 * **Notice when the checks stop:** if no scheduled check has finished for twice the interval. The usual causes are WP-Cron not running, or a check that crashes with a PHP error.
-* **Optional Email Canary:** turn it on (opt-in) to see whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results, in the log, in a notice and in Site Health, and to get an email when a test email does not arrive.
+* **Optional Email Canary:** turn it on (opt-in) to see whether each test email arrived at nanoPost, with its SPF, DKIM and DMARC results, in the log, in a notice and in Site Health, and to get an email when a test email does not arrive, when the site cannot send it, or when SPF, DKIM or DMARC stops passing.
 * **Optional chat alerts:** post failures to Slack, Google Chat, Discord or any service that accepts a webhook, so you can receive alerts even when WordPress cannot send email. It also sends a recovery message when a check passes after a failure.
 * **Send test alert:** check the webhook without waiting for a real failure.
 * **Troubleshooting help:** links from failed or stopped checks to help pages on nanopo.st, including an error decoder.
