@@ -544,7 +544,10 @@ $np_state = static function ( $nonce = null ) {
 	return json_decode( (string) ob_get_clean(), true );
 };
 delete_transient( NanoPost_Email_Check_Canary::SCREEN_LOCK );
-np_app_answer( 200, array( 'check' => np_block( array( 'watching' => 'stopped' ) ) ) );
+// One block for both answers: np_block() takes the time, so a second boundary between two
+// calls would make two different states.
+$np_stopped = np_block( array( 'watching' => 'stopped' ) );
+np_app_answer( 200, array( 'check' => $np_stopped ) );
 $np_json  = $np_state();
 $np_calls = np_app_take();
 np_assert( 1 === count( $np_calls ) && 'GET' === $np_calls[0]['method'] && '/check' === $np_calls[0]['path'] && 5 === $np_calls[0]['timeout'], 'screen: GET /check, 5 seconds', $np_calls );
@@ -553,7 +556,7 @@ np_assert( false === strpos( wp_json_encode( $np_json ), 'tok-' ), 'the answer n
 $np_json = $np_state();
 np_assert( array() === np_app_take() && empty( $np_json['data']['changed'] ), 'a second ask within a minute makes no call' );
 delete_transient( NanoPost_Email_Check_Canary::SCREEN_LOCK );
-np_app_answer( 200, array( 'check' => np_block( array( 'watching' => 'stopped' ) ) ) );
+np_app_answer( 200, array( 'check' => $np_stopped ) );
 $np_json = $np_state();
 np_app_take();
 np_assert( empty( $np_json['data']['changed'] ), 'the same state: "changed" is false, no HTML' );
