@@ -314,7 +314,7 @@ $np_diag_admin = (int) get_users(
 )[0];
 wp_set_current_user( $np_diag_admin );
 $np_x = np_xpath( np_render_screen() );
-np_assert( 0 === $np_x->query( '//div[@id="nanopost-email-check-status"]//th[.="Mailer"]' )->length, 'old log rows: no Mailer row on the screen' );
+np_assert( 0 === $np_x->query( '//div[@id="nanopost-email-check-status"]//p[contains(@class,"nanopost-email-check-mailer")]' )->length, 'old log rows: no mailer line on the screen' );
 np_assert( 2 === $np_x->query( '//div[@id="nanopost-email-check-log"]//tbody/tr' )->length, 'old log rows: the log shows them' );
 
 // The screen shows the mailer, escaped.
@@ -336,7 +336,7 @@ NanoPost_Email_Check_Log::add(
 	)
 );
 $np_x = np_xpath( np_render_screen() );
-np_assert( 'Sends through SMTP smtp.example.com:587' === trim( (string) $np_x->evaluate( 'string(//div[@id="nanopost-email-check-status"]//tr[th="Sends by"]/td)' ) ), 'screen: Status shows the mailer of the last check' );
+np_assert( 'Sends through SMTP smtp.example.com:587' === trim( (string) $np_x->evaluate( 'string(//div[@id="nanopost-email-check-status"]//p[contains(@class,"nanopost-email-check-mailer")])' ) ), 'screen: the status banner shows the mailer of the last check' );
 $np_cells = $np_x->query( '//div[@id="nanopost-email-check-log"]//tbody/tr/td[2]/span' );
 np_assert( 2 === $np_cells->length && 'SMTP smtp.example.com:587' === $np_cells->item( 0 )->textContent && 'PHP mail()' === $np_cells->item( 1 )->textContent, 'screen: the log shows each mailer under the result' );
 

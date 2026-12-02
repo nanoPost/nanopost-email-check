@@ -55,6 +55,7 @@ This tool does not make them. Replace the files by hand when the drawings on the
 | `from`, `to`     | Crop from the top of `from` to the bottom of `to`, plus `pad`              |
 | `hide`           | Selectors to hide (added to the defaults)                                  |
 | `replace`        | `{ selector: text }` to put in place of private values                     |
+| `click`          | Selectors to click before the shot, such as a radio button                 |
 | `mask`           | Selectors to cover with a grey box                                         |
 | `caption`, `alt` | Text for the listing or the help page                                      |
 

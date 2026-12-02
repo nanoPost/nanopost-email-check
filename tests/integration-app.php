@@ -550,7 +550,10 @@ np_section( 'App: screen and handlers' );
 np_reset();
 wp_set_current_user( $np_admin_id );
 $np_x = np_xpath( np_render_screen() );
-np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-connection"]//input[@name="action" and @value="nanopost_email_check_turn_on"]' )->length, 'off: a "Turn on Email Canary" form' );
+np_assert( 1 === $np_x->query( '//form[@id="nanopost-email-check-settings"]/input[@name="action" and @value="' . NanoPost_Email_Check_Admin::SAVE_ACTION . '"]' )->length, 'the settings form posts the save action' );
+np_assert( 1 === $np_x->query( '//input[@type="radio" and @name="nanopost_email_check_where" and @value="inbox" and @checked]' )->length && 1 === $np_x->query( '//div[@id="nanopost-email-check-connection"]//input[@type="radio" and @value="canary" and not(@checked)]' )->length, 'off: "Your inbox" is chosen, Email Canary is offered' );
+np_assert( 1 === $np_x->query( '//input[@type="hidden" and @name="nanopost_email_check_where_seen" and @value="inbox"]' )->length, 'off: the form carries the choice it was drawn with' );
+np_assert( 1 === $np_x->query( '//aside[@id="nanopost-email-check-offer"]//label[@for="nanopost_email_check_where_canary"]' )->length, 'off: the side box selects the Email Canary option' );
 np_assert( wp_get_current_user()->user_email === $np_x->query( '//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'off: the alert address is the logged-in user\'s email' );
 $np_text = $np_x->query( '//div[@id="nanopost-email-check-connection"]' )->item( 0 )->textContent;
 foreach ( array( 'the site address', 'the alert address above', 'time zone', 'test interval', 'webhook URL', 'plugin, WordPress and PHP', 'test ID, the time, how the test started', 'whether WordPress accepted the email', 'error text', '30 days' ) as $np_part ) {
@@ -581,6 +584,16 @@ $np_post   = static function ( $handler, $action, $post = array() ) {
 	$_POST = array();
 	return $out;
 };
+$np_save   = static function ( $where, $email = null, $seen = null ) use ( $np_post ) {
+	$post = array(
+		NanoPost_Email_Check_Admin::WHERE_FIELD => $where,
+		NanoPost_Email_Check_Admin::SEEN_FIELD  => null === $seen ? NanoPost_Email_Check_Admin::current_where() : $seen,
+	);
+	if ( null !== $email ) {
+		$post[ NanoPost_Email_Check_Admin::ALERT_FIELD ] = $email;
+	}
+	return $np_post( 'handle_save', NanoPost_Email_Check_Admin::SAVE_ACTION, $post );
+};
 $np_notice = static function () use ( $np_admin_id ) {
 	$n = get_transient( 'nanopost_email_check_sent_' . $np_admin_id );
 	delete_transient( 'nanopost_email_check_sent_' . $np_admin_id );
@@ -589,18 +602,22 @@ $np_notice = static function () use ( $np_admin_id ) {
 
 // Turn on: an editor and a missing nonce are refused; a bad address makes no call.
 wp_set_current_user( $np_editor_id );
-np_assert( 'die:403' === $np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'a@example.com' ) ), 'turn on: an editor is refused' );
+np_assert( 'die:403' === $np_save( 'canary', 'a@example.com' ), 'turn on: an editor is refused' );
 wp_set_current_user( $np_admin_id );
-$_POST = array( 'alert_email' => 'a@example.com' );
-np_assert( 0 === strpos( np_outcome( array( 'NanoPost_Email_Check_Admin', 'handle_turn_on' ) ), 'die:' ), 'turn on: no nonce is refused' );
+$_POST = array(
+	NanoPost_Email_Check_Admin::WHERE_FIELD => 'canary',
+	NanoPost_Email_Check_Admin::SEEN_FIELD  => 'inbox',
+	NanoPost_Email_Check_Admin::ALERT_FIELD => 'a@example.com',
+);
+np_assert( 0 === strpos( np_outcome( array( 'NanoPost_Email_Check_Admin', 'handle_save' ) ), 'die:' ), 'turn on: no nonce is refused' );
 $_POST = array();
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'not an address' ) );
+$np_save( 'canary', 'not an address' );
 np_assert( array() === np_app_take() && 'canary-email' === $np_notice(), 'turn on: a bad address makes no call' );
 
 // Turn on: POST /connect, then a test at once, with the proof.
 add_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
-$np_out   = $np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'owner@example.com' ) );
+$np_out   = $np_save( 'canary', 'owner@example.com' );
 $np_calls = np_app_take();
 np_assert( 0 === strpos( $np_out, 'redirect:' . NanoPost_Email_Check_Admin::page_url() ) && 'canary-on' === get_transient( 'nanopost_email_check_sent_' . $np_admin_id )['outcome'], 'turn on: back to the screen, "turned on"', $np_out );
 np_assert( 2 === count( $np_calls ) && '/connect' === $np_calls[0]['path'] && '/announce' === $np_calls[1]['path'], 'turn on: POST /connect, then the first test is announced', wp_list_pluck( $np_calls, 'path' ) );
@@ -609,9 +626,11 @@ $np_x = np_xpath( np_render_screen() );
 np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-proof"]' )->length, 'turn on: the proof box shows' );
 $np_area = $np_x->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
 np_assert( false !== strpos( $np_area, 'Alerts are OFF until you confirm.' ) && false !== strpos( $np_area, 'We sent an email to owner@example.com.' ), 'not confirmed: alerts are OFF, with the address', $np_area );
-np_assert( 1 === $np_x->query( '//form[contains(@class,"nanopost-email-check-resend")]' )->length && 1 === $np_x->query( '//details[contains(@class,"nanopost-email-check-change")]' )->length, 'not confirmed: Resend and Change' );
-np_assert( 1 === $np_x->query( '//input[@name="action" and @value="nanopost_email_check_turn_off"]' )->length, 'not confirmed: Turn off' );
-np_assert( 1 === $np_x->query( '//p[contains(@class,"nanopost-email-check-connected-note")]' )->length, 'on: the recipient field says it is not used' );
+np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-canary"]//button[contains(., "Resend")]' )->length && 1 === $np_x->query( '//form[@id="nanopost-email-check-resend"]/input[@name="alert_email" and @value="owner@example.com"]' )->length, 'not confirmed: Resend, and the resend form outside the settings form' );
+np_assert( 0 === $np_x->query( '//form[@id="nanopost-email-check-settings"]//form' )->length, 'not confirmed: the forms are not nested' );
+np_assert( 'owner@example.com' === $np_x->query( '//div[@id="nanopost-email-check-connection"]//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'not confirmed: the alert address field, for a change' );
+np_assert( 1 === $np_x->query( '//input[@type="radio" and @value="canary" and @checked]' )->length && 1 === $np_x->query( '//p[contains(@class,"nanopost-email-check-leaving")]' )->length, 'not confirmed: Email Canary is chosen; "Your inbox" says that saving turns it off' );
+np_assert( 0 === $np_x->query( '//aside[@id="nanopost-email-check-offer"]' )->length, 'not confirmed: no side box' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 
@@ -641,7 +660,7 @@ np_app_take();
 np_assert( 'email-failed' === $np_notice() && 'new@example.com' === NanoPost_Email_Check_Connection::alert_email(), 'a failed change keeps the address' );
 
 // Turn off before the confirm: nothing is kept, so DELETE /connection.
-$np_post( 'handle_turn_off', NanoPost_Email_Check_Admin::TURN_OFF_ACTION );
+$np_save( 'inbox' );
 $np_calls = np_app_take();
 np_assert( 1 === count( $np_calls ) && 'DELETE' === $np_calls[0]['method'] && ! NanoPost_Email_Check_Connection::is_connected() && 'canary-off' === $np_notice(), 'turn off while not confirmed: DELETE /connection, off', $np_calls );
 
@@ -649,14 +668,14 @@ np_assert( 1 === count( $np_calls ) && 'DELETE' === $np_calls[0]['method'] && ! 
 np_app_connect();
 update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) ) );
 $np_area = np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
-np_assert( false !== strpos( $np_area, 'Email Canary is on' ) && false !== strpos( $np_area, 'owner@example.com' ) && false !== strpos( $np_area, 'Webhook' ), 'on: the state, the alert address in full, the webhook', $np_area );
+np_assert( false !== strpos( $np_area, 'Email Canary is on' ) && false !== strpos( $np_area, 'Alerts go to owner@example.com.' ), 'on: the state, the alert address in full', $np_area );
 np_assert( false === strpos( np_render_screen(), 'canary+k7f3q9x2' ), 'the screen never shows the canary address' );
 np_app_answer( 0 );
-$np_post( 'handle_turn_off', NanoPost_Email_Check_Admin::TURN_OFF_ACTION );
+$np_save( 'inbox' );
 np_app_take();
 np_assert( 'canary-off-failed' === $np_notice() && NanoPost_Email_Check_Connection::canary_active(), 'turn off, nanoPost not reached: still on, says so' );
 np_app_answer( 200, array( 'check' => np_app_block( 'stopped', 'owner@example.com', 'confirmed', 'owner' ) ) );
-$np_post( 'handle_turn_off', NanoPost_Email_Check_Admin::TURN_OFF_ACTION );
+$np_save( 'inbox' );
 $np_calls = np_app_take();
 np_assert( 1 === count( $np_calls ) && 'POST' === $np_calls[0]['method'] && '/stop' === $np_calls[0]['path'] && array( 'trigger' => 'turn_off' ) === $np_calls[0]['body'], 'turn off: POST /stop with trigger turn_off', $np_calls );
 np_assert( 'canary-off' === $np_notice() && NanoPost_Email_Check_Connection::is_connected() && ! NanoPost_Email_Check_Connection::canary_active(), 'turn off: the token is kept, Email Canary is off' );
@@ -666,31 +685,37 @@ remove_filter( 'pre_wp_mail', '__return_true' );
 np_assert( array() === np_app_take() && '' === $np_r->test_id && false === strpos( $np_r->recipient, 'canary' ), 'off: the test goes to the recipient setting, no call' );
 np_assert( null === NanoPost_Email_Check_App::sync_site() && array() === np_app_take(), 'off: no site settings call' );
 $np_x = np_xpath( np_render_screen() );
-np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-canary"]//input[@name="action" and @value="nanopost_email_check_turn_on"]' )->length && 'owner@example.com' === $np_x->query( '//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'off: "Turn on" with the alert address' );
+np_assert( 1 === $np_x->query( '//input[@type="radio" and @value="inbox" and @checked]' )->length && 'owner@example.com' === $np_x->query( '//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'off: "Your inbox" is chosen; the Email Canary option has the alert address' );
+np_assert( false !== strpos( np_render_screen(), 'Save to turn it on again. Another address starts a new Email Canary; nanoPost keeps the history of this one for 30 days.' ), 'stopped after a confirm: a new address keeps the old history 30 days' );
 
 // Turn on again with the same address: POST /start, no new confirm.
 np_app_answer( 200, array( 'check' => np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) );
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'owner@example.com' ) );
+$np_save( 'canary', 'owner@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_calls = np_app_take();
 np_assert( '/start' === $np_calls[0]['path'] && array( 'trigger' => 'turn_on' ) === $np_calls[0]['body'] && '/announce' === $np_calls[1]['path'], 'turn on, same address: POST /start (turn_on), then a test', wp_list_pluck( $np_calls, 'path' ) );
 np_assert( 'canary-on-again' === $np_notice() && NanoPost_Email_Check_Connection::canary_active(), 'turn on again: on' );
 
-// A click that timed out here but reached the app: the next "Turn on" is a plain start.
+// Email Canary on, the same address saved again: no change, no call.
+$np_save( 'canary', 'owner@example.com' );
+np_assert( array() === np_app_take() && false === get_transient( 'nanopost_email_check_sent_' . $np_admin_id ), 'on, the same address: no call, no Email Canary notice' );
+
+// A save that timed out here but reached the app: the next save is a plain start.
+update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'owner@example.com', 'confirmed', 'owner' ) ) ) );
 $np_conn_before = NanoPost_Email_Check_Connection::get();
 np_app_answer( 0 );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'owner@example.com' ) );
+$np_save( 'canary', 'owner@example.com' );
 np_app_take();
 np_assert( 'canary-failed' === $np_notice() && NanoPost_Email_Check_Connection::get() === $np_conn_before, 'turn on, start times out: nothing changes here' );
 np_app_answer( 200, array( 'check' => np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) );
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'owner@example.com' ) );
+$np_save( 'canary', 'owner@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_calls = np_app_take();
-np_assert( '/start' === $np_calls[0]['path'] && ! in_array( '/connect', wp_list_pluck( $np_calls, 'path' ), true ) && 'tok-123' === NanoPost_Email_Check_Connection::get()['token'], 'turn on while it already watches: POST /start again, never POST /connect, the token stays', wp_list_pluck( $np_calls, 'path' ) );
+np_assert( '/start' === $np_calls[0]['path'] && ! in_array( '/connect', wp_list_pluck( $np_calls, 'path' ), true ) && 'tok-123' === NanoPost_Email_Check_Connection::get()['token'], 'turn on again after a timeout: POST /start again, never POST /connect, the token stays', wp_list_pluck( $np_calls, 'path' ) );
 np_assert( 'canary-on-again' === $np_notice(), 'then: on' );
 
 // After a Change, the canary has a confirmed and a pending address: both start it again.
@@ -705,7 +730,7 @@ foreach ( array( 'Owner@Example.com', 'next@example.com' ) as $np_addr ) {
 	update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( $np_two ) ) );
 	np_app_answer( 200, array( 'check' => np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) );
 	add_filter( 'pre_wp_mail', '__return_true' );
-	$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => $np_addr ) );
+	$np_save( 'canary', $np_addr );
 	remove_filter( 'pre_wp_mail', '__return_true' );
 	delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 	$np_calls = np_app_take();
@@ -728,7 +753,7 @@ np_assert( false !== strpos( np_render_screen(), 'Email Canary is off (asked for
 
 // Turn on with another address: DELETE the old one, then a new canary.
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'right@example.com' ) );
+$np_save( 'canary', 'right@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_calls = np_app_take();
@@ -739,7 +764,7 @@ $np_tok = NanoPost_Email_Check_Connection::get()['token'];
 update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'right@example.com', 'pending', 'not_confirmed' ) ) ) );
 np_assert( false !== strpos( np_render_screen(), 'right@example.com was not confirmed.' ), 'not confirmed in time: the screen says so' );
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'right@example.com' ) );
+$np_save( 'canary', 'right@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_calls = np_app_take();
@@ -749,7 +774,7 @@ np_assert( '/connect' === $np_calls[0]['path'] && 'Bearer ' . $np_tok === $np_ca
 update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'right@example.com', 'confirmed', 'owner' ) ) ) );
 np_app_answer( 200, array( 'check' => np_app_block( 'over_limit', 'right@example.com', 'confirmed' ) ) );
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'right@example.com' ) );
+$np_save( 'canary', 'right@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 np_app_take();
@@ -760,7 +785,7 @@ np_assert( 'canary-over-limit' === $np_notice(), 'turn on, no room: the notice s
 np_reset();
 np_app_take();
 add_filter( 'pre_wp_mail', '__return_true' );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'first@example.com' ) );
+$np_save( 'canary', 'first@example.com' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_tok = NanoPost_Email_Check_Connection::get()['token'];
 np_app_answer( 200, array( 'check' => np_app_block( 'unconfirmed', 'second@example.com', 'pending' ) ) );
@@ -769,7 +794,7 @@ update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_E
 np_assert( 'second@example.com' === np_xpath( np_render_screen() )->query( '//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'not confirmed after a Change: the field shows the new address' );
 np_app_take();
 $np_notice();
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'second@example.com' ) );
+$np_save( 'canary', 'second@example.com' );
 remove_filter( 'pre_wp_mail', '__return_true' );
 delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
 $np_calls = np_app_take();
@@ -779,10 +804,99 @@ np_assert( 'canary-on' === $np_notice(), 'then: turned on (waiting for the confi
 // Over the limit, then stopped: POST /start when the account has room.
 update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'right@example.com', 'confirmed', 'over_limit' ) ) ) );
 np_app_answer( 409, array_merge( $np_409, array( 'check' => np_app_block( 'stopped', 'right@example.com', 'confirmed', 'over_limit' ) ) ) );
-$np_post( 'handle_turn_on', NanoPost_Email_Check_Admin::TURN_ON_ACTION, array( 'alert_email' => 'right@example.com' ) );
+$np_save( 'canary', 'right@example.com' );
 $np_calls = np_app_take();
 np_assert( 1 === count( $np_calls ) && '/start' === $np_calls[0]['path'] && 'canary-still-off' === $np_notice(), 'over the limit, no room: POST /start answers 409, still off, says so', $np_calls );
 wp_set_current_user( $np_admin_id );
+
+// The save: settings first, then at most one Email Canary change (_docs/admin-screen.md).
+np_reset();
+np_app_take();
+delete_transient( 'settings_errors' );
+$_POST = array(
+	NanoPost_Email_Check_Settings::OPTION   => array(
+		'recipient' => 'inbox@example.com',
+		'interval'  => 'weekly',
+	),
+	NanoPost_Email_Check_Admin::WHERE_FIELD => 'inbox',
+	NanoPost_Email_Check_Admin::SEEN_FIELD  => 'inbox',
+);
+np_nonce( wp_create_nonce( NanoPost_Email_Check_Admin::SAVE_ACTION ) );
+$np_out = np_outcome( array( 'NanoPost_Email_Check_Admin', 'handle_save' ) );
+np_nonce( null );
+$_POST = array();
+np_assert( 0 === strpos( $np_out, 'redirect:' . NanoPost_Email_Check_Admin::page_url() ) && false !== strpos( $np_out, 'settings-updated=true' ), 'save: back to the screen, with the settings notice', $np_out );
+np_assert( 'inbox@example.com' === NanoPost_Email_Check_Settings::recipient() && 'weekly' === NanoPost_Email_Check_Settings::interval(), 'save: the settings are stored' );
+np_assert( array() === np_app_take() && false === get_transient( 'nanopost_email_check_sent_' . $np_admin_id ), 'save, inbox stays inbox: no call, no Email Canary notice' );
+np_assert( in_array( 'settings_updated', wp_list_pluck( (array) get_transient( 'settings_errors' ), 'code' ), true ), 'save: "Settings saved." for the screen' );
+
+// Only the chosen option's field counts: with Email Canary chosen, the recipient stays.
+add_filter( 'pre_wp_mail', '__return_true' );
+$_POST = array(
+	NanoPost_Email_Check_Settings::OPTION   => array( 'recipient' => 'not an address' ),
+	NanoPost_Email_Check_Admin::WHERE_FIELD => 'canary',
+	NanoPost_Email_Check_Admin::SEEN_FIELD  => 'inbox',
+	NanoPost_Email_Check_Admin::ALERT_FIELD => 'owner@example.com',
+);
+np_nonce( wp_create_nonce( NanoPost_Email_Check_Admin::SAVE_ACTION ) );
+np_outcome( array( 'NanoPost_Email_Check_Admin', 'handle_save' ) );
+np_nonce( null );
+$_POST = array();
+remove_filter( 'pre_wp_mail', '__return_true' );
+delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
+$np_calls = np_app_take();
+np_assert( 'inbox@example.com' === NanoPost_Email_Check_Settings::recipient(), 'save with Email Canary: the recipient field is not used' );
+np_assert( '/connect' === $np_calls[0]['path'] && 'weekly' === $np_calls[0]['body']['interval'] && 'canary-on' === $np_notice(), 'save with Email Canary: POST /connect with the saved settings', $np_calls );
+
+// A stale form makes no call: the page showed "Your inbox", but Email Canary is on now.
+np_app_connect();
+update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) ) );
+np_app_take();
+$np_save( 'canary', 'owner@example.com', 'inbox' );
+np_assert( array() === np_app_take() && 'canary-changed' === $np_notice(), 'stale form, Email Canary chosen: no call, says it changed' );
+$np_save( 'inbox', null, 'inbox' );
+np_assert( array() === np_app_take() && 'canary-changed' === $np_notice() && NanoPost_Email_Check_Connection::canary_active(), 'stale form, inbox chosen: no stop' );
+
+// On: a new address in the field is a change (PUT /alert-email), not a turn on.
+np_app_answer( 200, array( 'check' => np_app_block( 'on', 'owner@example.com', 'confirmed' ) ) );
+$np_save( 'canary', 'new@example.com' );
+$np_calls = np_app_take();
+np_assert( 1 === count( $np_calls ) && '/alert-email' === $np_calls[0]['path'] && array( 'email' => 'new@example.com' ) === $np_calls[0]['body'] && 'email-changed' === $np_notice(), 'on, another address: PUT /alert-email', $np_calls );
+$np_save( 'canary', 'not an address' );
+np_assert( array() === np_app_take() && 'canary-email' === $np_notice(), 'on, a bad address: no call' );
+
+// Connected with an account key: no alert address field, and a save changes nothing.
+np_app_connect( array( 'pending_for' => 'key:abc' ) );
+np_assert( 0 === np_xpath( np_render_screen() )->query( '//input[@id="nanopost_email_check_alert_email"]' )->length, 'account key: no alert address field' );
+$np_save( 'canary' );
+np_assert( array() === np_app_take(), 'account key: a save with Email Canary makes no call' );
+
+// Stopped for more than 30 days: nanoPost deleted it. POST /start gets 401, and the same
+// save makes a new canary with a new token.
+np_app_connect();
+update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'owner@example.com', 'confirmed', 'owner' ) ) ) );
+np_app_take();
+np_app_answer(
+	401,
+	array(
+		'error'   => 'unauthenticated',
+		'message' => 'x',
+	)
+);
+add_filter( 'pre_wp_mail', '__return_true' );
+$np_save( 'canary', 'owner@example.com' );
+remove_filter( 'pre_wp_mail', '__return_true' );
+delete_transient( NanoPost_Email_Check_Admin::SEND_LOCK );
+$np_calls = np_app_take();
+np_assert( '/start' === $np_calls[0]['path'] && '/connect' === $np_calls[1]['path'] && 'Bearer tok-123' !== $np_calls[1]['headers']['Authorization'], 'deleted after 30 days: POST /start (401), then POST /connect with a new token', wp_list_pluck( $np_calls, 'path' ) );
+np_assert( 'canary-on-new' === $np_notice() && NanoPost_Email_Check_Connection::is_connected() && '' === NanoPost_Email_Check_Connection::ended_reason(), 'deleted after 30 days: a new canary, no "Reconnect" notice' );
+
+// Stopped, never confirmed: the form does not promise 30 days of history.
+update_option( NanoPost_Email_Check_Canary::OPTION, array( 'block' => NanoPost_Email_Check_Canary::normalize( np_app_block( 'stopped', 'owner@example.com', 'pending', 'not_confirmed' ) ) ) );
+$np_html = np_render_screen();
+np_assert( false !== strpos( $np_html, 'We send a new confirm email to this address. Another address starts a new Email Canary.' ) && false === strpos( $np_html, 'history of this one' ), 'stopped, not confirmed: no promise of 30 days' );
+delete_transient( 'settings_errors' );
+np_reset();
 
 // Deactivate and activate.
 np_app_connect();
