@@ -15,7 +15,8 @@
 			"#screen-meta-links",
 			".update-nag",
 			"#adminmenu .update-plugins",
-			"#adminmenu .awaiting-mod"
+			"#adminmenu .awaiting-mod",
+			".nanopost-email-check-key"
 		],
 		"pad": 16,
 		"scale": 2
@@ -298,7 +299,7 @@
 			"hide": [
 				"#wpadminbar"
 			],
-			"from": "#nanopost-email-check-connection",
+			"from": "#nanopost-email-check-inbox",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Email Canary is off.",
 			"alt": "Where tests go after a turn-off: Your inbox is chosen, and the Email Canary option says Email Canary is off."
