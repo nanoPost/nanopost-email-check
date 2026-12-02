@@ -104,7 +104,7 @@ Only if you turn on Email Canary on the plugin screen. Until then, nothing is se
 
 = What does Email Canary add? =
 
-Email Check can tell you that WordPress accepted the test email. Email Canary checks that it arrived. While it is on, each test email goes to Email Canary instead of the recipient you set. The plugin screen then shows, for each test, whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC. Type an alert address and click "Turn on Email Canary": a test email goes out at once, and you confirm the address by email. Until you confirm, alerts are off. Email Canary is optional, and the plugin works in full without it. Turn it off on the plugin screen at any time: test emails then go to your recipient again.
+Email Check can tell you that WordPress accepted the test email. Email Canary checks that it arrived. While it is on, each test email goes to Email Canary instead of the recipient you set. The plugin screen then shows, for each test, whether it arrived at nanoPost, with its SPF, DKIM and DMARC results, and Email Canary emails you when a test email does not arrive or stops passing SPF, DKIM or DMARC. Under "Where tests go", choose Email Canary, type an alert address and save: a test email goes out at once, and you confirm the address by email. Until you confirm, alerts are off. Email Canary is optional, and the plugin works in full without it. To turn it off, choose "Your inbox" and save: test emails then go to your recipient again.
 
 = The notice says the checks have stopped. What does that mean? =
 
@@ -112,7 +112,7 @@ No scheduled check has finished for twice the interval. Usually WP-Cron is not r
 
 = Can I get alerts somewhere other than email? =
 
-Yes. Enter a webhook URL on the plugin screen. Slack and Google Chat incoming webhooks work directly. For Discord, add `/slack` to the end of the webhook URL. Automation services can pass the message on to SMS, Microsoft Teams or other tools.
+Yes. Enter a webhook URL under "Chat alerts" on the plugin screen. Slack and Google Chat incoming webhooks work directly. For Discord, add `/slack` to the end of the webhook URL. Automation services can pass the message on to SMS, Microsoft Teams or other tools.
 
 = Can I set it up from the command line? =
 
@@ -153,7 +153,7 @@ The plugin makes no outside requests unless you set a webhook URL or turn on Ema
 
 = nanoPost Email Canary (optional, after you turn it on) =
 
-nanoPost Email Canary (app.nanopo.st) is a service run by the plugin's authors. It checks that each test email arrives, and emails you when one does not. The plugin calls it only after you type an alert address and click "Turn on Email Canary" on the plugin screen, or after you set a nanoPost account key in `wp-config.php` or run `wp email-check connect`. Until then, nothing is sent. When you turn it off, deactivate the plugin or delete it, the plugin tells Email Canary.
+nanoPost Email Canary (app.nanopo.st) is a service run by the plugin's authors. It checks that each test email arrives, and emails you when one does not. The plugin calls it only after you choose Email Canary under "Where tests go" on the plugin screen, type an alert address and save, or after you set a nanoPost account key in `wp-config.php` or run `wp email-check connect`. Until then, nothing is sent. When you turn it off, deactivate the plugin or delete it, the plugin tells Email Canary.
 
 While Email Canary is on, the site sends:
 
@@ -194,7 +194,7 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 
 == Screenshots ==
 
-1. The plugin screen at Tools > Email Check: the Email Check and Email Canary areas, the settings and the recent tests.
+1. The plugin screen at Tools > Email Check: the status of the last test, the settings with where tests go, and the recent tests.
 2. With the optional Email Canary on: the test email goes from Email Check through your mail service to Email Canary, nanoPost's receiving server, which records its arrival and its SPF, DKIM and DMARC results.
 3. Email Canary over time: tests arrive, one does not arrive and an alert goes out, reminders by email follow after 1, 3 and 7 days, and one message says when the tests arrive again.
 4. The notice in wp-admin when the site could not send its test email, with a link to decode the error.
@@ -202,6 +202,15 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 6. An alert in a chat app when the site could not send its test email, sent through the optional webhook.
 
 == Changelog ==
+
+= 1.10.0 =
+* A new plugin screen. A status banner at the top says how the last test went: sent, arrived, or not arrived, with the last and next test and "Send test now".
+* "Where tests go" in the settings: your inbox, or the optional Email Canary. Choose one and save. Saving turns Email Canary on or off; there are no separate buttons. A change of the alert address is a save too.
+* A save makes no Email Canary change when Email Canary changed while the page was open (another tab, another admin, or a stop from an alert email). The screen says so.
+* After nanoPost deletes a stopped canary (30 days after the stop), turning Email Canary on again makes a new one in the same save.
+* "Recent tests" has three columns: when, the result (sent or not, and what Email Canary saw), and where the test went. An error shows under its result.
+* The webhook field is now called "Chat alerts".
+* A link to the support forum at the bottom of the plugin screen.
 
 = 1.9.2 =
 * Fixed: after a change of the alert address before the confirm, and no confirm within 24 hours, "Turn on Email Canary" did nothing. It now starts the same canary again, with a new confirm email.

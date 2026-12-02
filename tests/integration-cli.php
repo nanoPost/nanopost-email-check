@@ -226,7 +226,7 @@ remove_action( 'nanopost_email_check_result', $np_on_result );
 // The log on the plugin screen shows "WP-CLI" in the "Started by" column.
 wp_set_current_user( $np_admin_id );
 $np_x = np_xpath( np_render_screen() );
-np_assert( 3 === $np_x->query( '//div[@id="nanopost-email-check-log"]//td[normalize-space(.)="WP-CLI"]' )->length, 'log screen: "Started by" shows WP-CLI' );
+np_assert( 3 === $np_x->query( '//div[@id="nanopost-email-check-log"]//span[contains(@class,"nanopost-email-check-trigger") and normalize-space(.)="WP-CLI"]' )->length, 'log screen: "Started by" shows WP-CLI' );
 wp_set_current_user( 0 );
 
 // ---------------------------------------------------------------------------------------

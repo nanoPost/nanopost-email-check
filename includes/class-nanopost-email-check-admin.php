@@ -22,9 +22,23 @@ class NanoPost_Email_Check_Admin {
 	const TEST_ALERT_FORM   = 'nanopost-email-check-test-alert';
 
 	const REVIEW_URL = 'https://wordpress.org/support/plugin/nanopost-email-check/reviews/#new-post';
+	const FORUM_URL  = 'https://wordpress.org/support/plugin/nanopost-email-check/';
 
-	const TURN_ON_ACTION     = 'nanopost_email_check_turn_on';
-	const TURN_OFF_ACTION    = 'nanopost_email_check_turn_off';
+	/**
+	 * The settings form posts here (admin-post.php): it saves the settings, then makes the
+	 * one Email Canary change that "Where tests go" asks for (_docs/admin-screen.md).
+	 */
+	const SAVE_ACTION = 'nanopost_email_check_save';
+
+	/**
+	 * Form fields outside the settings option: the "Where tests go" choice, the choice the
+	 * form was drawn with, and the Email Canary alert address.
+	 */
+	const WHERE_FIELD = 'nanopost_email_check_where';
+	const SEEN_FIELD  = 'nanopost_email_check_where_seen';
+	const ALERT_FIELD = 'nanopost_email_check_alert_email';
+	const RESEND_FORM = 'nanopost-email-check-resend';
+
 	const ALERT_EMAIL_ACTION = 'nanopost_email_check_alert_email';
 	const RESULT_ACTION      = 'nanopost_email_check_test_result';
 	const DISMISS_ENDED      = 'nanopost_email_check_dismiss_ended';
@@ -43,8 +57,7 @@ class NanoPost_Email_Check_Admin {
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
 		add_action( 'admin_post_' . self::SEND_ACTION, array( __CLASS__, 'handle_send' ) );
 		add_action( 'admin_post_' . self::TEST_ALERT_ACTION, array( __CLASS__, 'handle_test_alert' ) );
-		add_action( 'admin_post_' . self::TURN_ON_ACTION, array( __CLASS__, 'handle_turn_on' ) );
-		add_action( 'admin_post_' . self::TURN_OFF_ACTION, array( __CLASS__, 'handle_turn_off' ) );
+		add_action( 'admin_post_' . self::SAVE_ACTION, array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_' . self::ALERT_EMAIL_ACTION, array( __CLASS__, 'handle_alert_email' ) );
 		add_action( 'admin_post_' . self::DISMISS_ENDED, array( __CLASS__, 'handle_dismiss_ended' ) );
 		add_action( 'wp_ajax_' . self::RESULT_ACTION, array( __CLASS__, 'ajax_test_result' ) );
@@ -95,12 +108,11 @@ class NanoPost_Email_Check_Admin {
 		add_settings_section( 'nanopost_email_check_main', __( 'Settings', 'nanopost-email-check' ), '__return_false', self::PAGE );
 
 		add_settings_field(
-			'nanopost_email_check_recipient',
-			__( 'Send test emails to', 'nanopost-email-check' ),
-			array( __CLASS__, 'field_recipient' ),
+			'nanopost_email_check_where',
+			__( 'Where tests go', 'nanopost-email-check' ),
+			array( __CLASS__, 'field_where' ),
 			self::PAGE,
-			'nanopost_email_check_main',
-			array( 'label_for' => 'nanopost_email_check_recipient' )
+			'nanopost_email_check_main'
 		);
 
 		add_settings_field(
@@ -114,7 +126,7 @@ class NanoPost_Email_Check_Admin {
 
 		add_settings_field(
 			'nanopost_email_check_webhook_url',
-			__( 'Webhook URL', 'nanopost-email-check' ),
+			__( 'Chat alerts', 'nanopost-email-check' ),
 			array( __CLASS__, 'field_webhook_url' ),
 			self::PAGE,
 			'nanopost_email_check_main',
@@ -135,7 +147,7 @@ class NanoPost_Email_Check_Admin {
 		);
 		self::locked_note( 'webhook_url' );
 		echo '<p class="description">';
-		esc_html_e( 'Optional. When a check fails, the plugin posts a short JSON message to this URL, and once more when checks pass again. Works with Slack, Google Chat, Discord (Slack-compatible URL) and automation services. Leave empty for no outside requests.', 'nanopost-email-check' );
+		esc_html_e( 'A webhook URL for Slack, Google Chat, Discord (Slack-compatible URL) or an automation service. It gets a short message when a check fails, and one when checks pass again. While Email Canary is on, it also gets the Email Canary alerts. Leave empty for no outside requests.', 'nanopost-email-check' );
 		echo ' ' . self::help_link( NanoPost_Email_Check_Help::webhook( NanoPost_Email_Check_Help::PLACE_SETTINGS ), __( 'How to set up a webhook', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
 		echo '</p>';
 
@@ -171,11 +183,12 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * Recipient field.
+	 * Recipient field, in the "Your inbox" option.
 	 */
 	public static function field_recipient() {
 		$settings = NanoPost_Email_Check_Settings::get();
 		$admin    = (string) get_option( 'admin_email' );
+		echo '<p><label for="nanopost_email_check_recipient">' . esc_html__( 'Send test emails to', 'nanopost-email-check' ) . '</label><br />';
 		printf(
 			'<input type="email" multiple class="regular-text" id="nanopost_email_check_recipient" name="%1$s[recipient]" value="%2$s" placeholder="%3$s"%4$s />',
 			esc_attr( NanoPost_Email_Check_Settings::OPTION ),
@@ -183,20 +196,95 @@ class NanoPost_Email_Check_Admin {
 			esc_attr( $admin ),
 			self::disabled( 'recipient' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute text.
 		);
+		echo '</p>';
 		self::locked_note( 'recipient' );
-		if ( NanoPost_Email_Check_Connection::canary_active() ) {
-			echo '<p class="description nanopost-email-check-connected-note"><strong>';
-			esc_html_e( 'Not used while Email Canary is on: test emails then go to Email Canary.', 'nanopost-email-check' );
-			echo '</strong></p>';
-		}
 		echo '<p class="description">';
 		printf(
 			/* translators: 1: maximum number of addresses, 2: site admin email address. */
-			esc_html__( 'Use an address you read often, ideally at a different provider from this site. To send each test to more than one address, for example your own and a monitoring address, enter up to %1$d addresses separated by commas. Leave empty to use the site admin email (%2$s).', 'nanopost-email-check' ),
+			esc_html__( 'An address you read often, ideally at another provider than this site. Up to %1$d addresses, separated by commas. Empty: the site admin email (%2$s).', 'nanopost-email-check' ),
 			(int) NanoPost_Email_Check_Settings::MAX_RECIPIENTS,
 			esc_html( $admin )
 		);
 		echo '</p>';
+	}
+
+	/**
+	 * The "Where tests go" choice: the owner's inbox, or Email Canary. The two are
+	 * exclusive: while Email Canary is on, each test goes only to the canary address. The
+	 * choice shows where tests go now (never a stored wish); saving it makes the change
+	 * (handle_save()).
+	 */
+	public static function field_where() {
+		$where  = self::current_where();
+		$locked = NanoPost_Email_Check_Connection::is_connected() && ! NanoPost_Email_Check_Connection::calls_allowed();
+
+		echo '<fieldset id="nanopost-email-check-where"><legend class="screen-reader-text">' . esc_html__( 'Where tests go', 'nanopost-email-check' ) . '</legend>';
+		if ( ! $locked ) {
+			printf( '<input type="hidden" name="%1$s" value="%2$s" />', esc_attr( self::SEEN_FIELD ), esc_attr( $where ) );
+		}
+
+		echo '<div class="npec-option" id="nanopost-email-check-inbox">';
+		self::where_radio( 'inbox', __( 'Your inbox', 'nanopost-email-check' ), $where, $locked );
+		echo '<div class="npec-detail">';
+		if ( 'canary' === $where ) {
+			echo '<p class="description nanopost-email-check-leaving">' . esc_html__( 'Save to turn Email Canary off. Test emails then go to the address below.', 'nanopost-email-check' ) . '</p>';
+		}
+		self::field_recipient();
+		echo '</div></div>';
+
+		echo '<div class="npec-option" id="nanopost-email-check-connection">';
+		self::where_radio( 'canary', __( 'Email Canary', 'nanopost-email-check' ), $where, $locked );
+		echo '<p class="description">' . esc_html__( 'Proof that each test arrived, SPF, DKIM and DMARC results, and alerts from outside your site.', 'nanopost-email-check' ) . '</p>';
+		echo '<div id="nanopost-email-check-canary">';
+		self::render_canary();
+		echo '</div>';
+		echo '<div class="npec-detail">';
+		self::render_canary_fields( $where );
+		echo '</div></div>';
+		echo '</fieldset>';
+	}
+
+	/**
+	 * One "Where tests go" radio button with its label.
+	 *
+	 * @param string $value   inbox or canary.
+	 * @param string $label   Label.
+	 * @param string $where   The current choice.
+	 * @param bool   $locked  True while the plugin may not call nanoPost.
+	 */
+	private static function where_radio( $value, $label, $where, $locked ) {
+		printf(
+			'<label class="npec-choice"><input type="radio" id="nanopost_email_check_where_%1$s" name="%2$s" value="%1$s"%3$s%4$s /> %5$s',
+			esc_attr( $value ),
+			esc_attr( self::WHERE_FIELD ),
+			checked( $where, $value, false ),
+			$locked ? ' disabled="disabled"' : '',
+			esc_html( $label )
+		);
+		if ( 'canary' === $value ) {
+			echo ' <span class="npec-tag">' . esc_html__( 'nanoPost service', 'nanopost-email-check' ) . '</span>';
+		}
+		echo '</label>';
+	}
+
+	/**
+	 * Where tests go now: "canary" while Email Canary watches (or waits for its confirm),
+	 * else "inbox".
+	 *
+	 * @return string
+	 */
+	public static function current_where() {
+		return NanoPost_Email_Check_Connection::canary_active() ? 'canary' : 'inbox';
+	}
+
+	/**
+	 * True when the site was connected with an account key: alerts then go to the
+	 * address of the nanoPost account, and the screen has no alert address field.
+	 *
+	 * @return bool
+	 */
+	private static function key_connected() {
+		return 0 === strpos( NanoPost_Email_Check_Connection::get()['pending_for'], 'key:' );
 	}
 
 	/**
@@ -317,42 +405,115 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * Handle "Turn on Email Canary", also "Turn on" again after a stop. With the same
-	 * address and a canary that only stopped, this is "start" (no new confirm). Otherwise
-	 * the plugin makes the canary with a token it made itself: a retry after a lost answer
-	 * sends the same token. Then a test goes out at once, for the proof of arrival.
+	 * Handle "Save changes". Saves the settings as options.php would (the same sanitize
+	 * callback and "Settings saved." notice), then makes at most one Email Canary change:
+	 * the one "Where tests go" asks for. The rules and the table of states are in
+	 * _docs/admin-screen.md, part 4.
 	 */
-	public static function handle_turn_on() {
+	public static function handle_save() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You are not allowed to change Email Canary.', 'nanopost-email-check' ), 403 );
+			wp_die( esc_html__( 'You are not allowed to change these settings.', 'nanopost-email-check' ), 403 );
 		}
-		check_admin_referer( self::TURN_ON_ACTION );
+		check_admin_referer( self::SAVE_ACTION );
 
-		$email = isset( $_POST['alert_email'] ) ? sanitize_email( wp_unslash( $_POST['alert_email'] ) ) : '';
+		$where = isset( $_POST[ self::WHERE_FIELD ] ) ? sanitize_key( wp_unslash( $_POST[ self::WHERE_FIELD ] ) ) : '';
+		$seen  = isset( $_POST[ self::SEEN_FIELD ] ) ? sanitize_key( wp_unslash( $_POST[ self::SEEN_FIELD ] ) ) : '';
+		$email = isset( $_POST[ self::ALERT_FIELD ] ) ? sanitize_email( wp_unslash( $_POST[ self::ALERT_FIELD ] ) ) : null;
+		// The sanitize callback of the setting checks each value (update_option() runs it).
+		$input = isset( $_POST[ NanoPost_Email_Check_Settings::OPTION ] ) && is_array( $_POST[ NanoPost_Email_Check_Settings::OPTION ] ) ? wp_unslash( $_POST[ NanoPost_Email_Check_Settings::OPTION ] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by the setting's sanitize callback.
+
+		// Only the chosen option's field counts: with Email Canary chosen, the recipient
+		// setting keeps its stored value.
+		if ( 'canary' === $where ) {
+			unset( $input['recipient'] );
+		}
+		update_option( NanoPost_Email_Check_Settings::OPTION, $input );
+		if ( array() === get_settings_errors() ) {
+			add_settings_error( 'general', 'settings_updated', __( 'Settings saved.', 'nanopost-email-check' ), 'success' );
+		}
+		set_transient( 'settings_errors', get_settings_errors(), 30 );
+
+		$outcome = self::apply_where( $where, $seen, $email );
+		if ( null !== $outcome ) {
+			set_transient( self::notice_key(), $outcome, MINUTE_IN_SECONDS );
+		}
+		wp_safe_redirect( add_query_arg( 'settings-updated', 'true', self::page_url() ) );
+		exit;
+	}
+
+	/**
+	 * The one Email Canary change for a save, or null for none.
+	 *
+	 * @param string      $where "inbox" or "canary" as chosen, or '' (the choice was locked).
+	 * @param string      $seen  The choice the form was drawn with.
+	 * @param string|null $email The alert address in the form, or null (no field).
+	 * @return array|null Outcome for the notice.
+	 */
+	private static function apply_where( $where, $seen, $email ) {
+		if ( ! in_array( $where, array( 'inbox', 'canary' ), true ) ) {
+			return null;
+		}
+		$now = self::current_where();
+		if ( $seen !== $now ) {
+			// Another tab, another admin, a stop from an alert email or a 401 changed it
+			// since the page loaded: a stale form must not turn Email Canary on or off.
+			return array( 'outcome' => 'canary-changed' );
+		}
+		if ( 'inbox' === $where ) {
+			return 'canary' === $now ? self::turn_off() : null;
+		}
+		if ( 'inbox' === $now ) {
+			return self::turn_on( (string) $email );
+		}
+		// Email Canary stays on: only a new alert address is a change.
+		if ( null === $email || self::key_connected() ) {
+			return null;
+		}
 		if ( ! is_email( $email ) ) {
-			self::done( array( 'outcome' => 'canary-email' ) );
+			return array( 'outcome' => 'canary-email' );
+		}
+		if ( strtolower( $email ) === strtolower( self::alert_address( NanoPost_Email_Check_Canary::block() ) ) ) {
+			return null;
+		}
+		return self::change_alert_email( $email );
+	}
+
+	/**
+	 * Turn Email Canary on, also again after a stop. With the same address and a canary
+	 * that only stopped, this is "start" (no new confirm). Otherwise the plugin makes the
+	 * canary with a token it made itself: a retry after a lost answer sends the same token.
+	 * Then a test goes out at once, for the proof of arrival.
+	 *
+	 * @param string $email Alert address.
+	 * @return array Outcome.
+	 */
+	private static function turn_on( $email ) {
+		if ( ! is_email( $email ) ) {
+			return array( 'outcome' => 'canary-email' );
 		}
 
-		$block = NanoPost_Email_Check_Canary::block();
+		$block    = NanoPost_Email_Check_Canary::block();
+		$recreate = false;
 		if ( NanoPost_Email_Check_Connection::is_connected() ) {
 			$same = self::is_alert_address( $email, $block );
 			if ( $same && ( null === $block || 'not_confirmed' !== $block['stopped_reason'] ) ) {
 				// The same address: "start". It also answers when the canary already
-				// watches (for example, an earlier click timed out here but reached the app).
+				// watches (for example, an earlier save timed out here but reached the app).
 				$call = NanoPost_Email_Check_App::start( 'turn_on' );
-				if ( ! $call['ok'] && 409 !== $call['code'] ) {
-					self::done( self::failure( 'canary-failed', $call ) );
-				}
 				if ( $call['ok'] && NanoPost_Email_Check_Connection::canary_active() ) {
 					self::send_first_test();
 					$block = NanoPost_Email_Check_Canary::block();
-					self::done( array( 'outcome' => null !== $block && 'over_limit' === $block['watching'] ? 'canary-over-limit' : 'canary-on-again' ) );
+					return array( 'outcome' => null !== $block && 'over_limit' === $block['watching'] ? 'canary-over-limit' : 'canary-on-again' );
 				}
-				self::done( array( 'outcome' => 'canary-still-off' ) );
-			}
-			if ( ! $same ) {
-				// Another address: a new canary (spec "Wrong owner"). The old one stops and
-				// is deleted after 30 days.
+				if ( 401 !== $call['code'] ) {
+					return $call['ok'] || 409 === $call['code'] ? array( 'outcome' => 'canary-still-off' ) : self::failure( 'canary-failed', $call );
+				}
+				// 401: nanoPost deleted the canary (30 days after it stopped), and the call
+				// ended the connection. A new canary, in the same save.
+				$recreate = true;
+			} elseif ( ! $same ) {
+				// Another address: a new canary with a new token (the same token with another
+				// address is refused). The old one stops.
 				NanoPost_Email_Check_App::disconnect();
 			}
 			// Not confirmed in 24 hours: POST /connect again with the same token, which
@@ -361,10 +522,13 @@ class NanoPost_Email_Check_Admin {
 
 		$call = NanoPost_Email_Check_App::connect( $email );
 		if ( ! $call['ok'] ) {
-			self::done( self::failure( 'canary-failed', $call ) );
+			return self::failure( 'canary-failed', $call );
 		}
 		self::send_first_test();
-		self::done( array( 'outcome' => 'canary-on' ) );
+		return $recreate ? array(
+			'outcome' => 'canary-on-new',
+			'detail'  => $email,
+		) : array( 'outcome' => 'canary-on' );
 	}
 
 	/**
@@ -380,30 +544,27 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * Handle "Turn Email Canary off". Before the confirm nothing is kept, so the plugin
-	 * ends the connection. Otherwise it is a stop that keeps the token. When nanoPost
-	 * cannot be reached, nothing changes here: Email Canary still watches.
+	 * Turn Email Canary off. Before the confirm nothing is kept, so the plugin ends the
+	 * connection. Otherwise it is a stop that keeps the token. When nanoPost cannot be
+	 * reached, nothing changes here: Email Canary still watches.
+	 *
+	 * @return array Outcome.
 	 */
-	public static function handle_turn_off() {
-		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You are not allowed to change Email Canary.', 'nanopost-email-check' ), 403 );
-		}
-		check_admin_referer( self::TURN_OFF_ACTION );
-
+	private static function turn_off() {
 		$block = NanoPost_Email_Check_Canary::block();
 		if ( null !== $block && 'unconfirmed' === $block['watching'] ) {
 			NanoPost_Email_Check_App::disconnect();
-			self::done( array( 'outcome' => 'canary-off' ) );
+			return array( 'outcome' => 'canary-off' );
 		}
 		$call = NanoPost_Email_Check_App::stop( 'turn_off' );
 		if ( ! $call['ok'] && 409 !== $call['code'] ) {
-			self::done( self::failure( 'canary-off-failed', $call ) );
+			return self::failure( 'canary-off-failed', $call );
 		}
-		self::done( array( 'outcome' => NanoPost_Email_Check_Connection::is_connected() ? 'canary-off' : 'canary-off-ended' ) );
+		return array( 'outcome' => 'canary-off' );
 	}
 
 	/**
-	 * Handle "Resend" (the same address) and "Change" (another address).
+	 * Handle "Resend" of the confirm email.
 	 */
 	public static function handle_alert_email() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
@@ -415,18 +576,27 @@ class NanoPost_Email_Check_Admin {
 		if ( ! is_email( $email ) ) {
 			self::done( array( 'outcome' => 'canary-email' ) );
 		}
+		self::done( self::change_alert_email( $email ) );
+	}
+
+	/**
+	 * "PUT /alert-email": a resend for the same pending address, else a new address that
+	 * gets alerts once it is confirmed.
+	 *
+	 * @param string $email Address.
+	 * @return array Outcome.
+	 */
+	private static function change_alert_email( $email ) {
 		$resend = strtolower( $email ) === strtolower( self::alert_address( NanoPost_Email_Check_Canary::block() ) );
 		$call   = NanoPost_Email_Check_App::set_alert_email( $email );
 		if ( ! $call['ok'] ) {
-			self::done( self::failure( 'email-failed', $call ) );
+			return self::failure( 'email-failed', $call );
 		}
 		$block   = NanoPost_Email_Check_Canary::block();
 		$limited = null !== $block && null !== $block['confirm_mail'] && 'limited' === $block['confirm_mail']['state'];
-		self::done(
-			array(
-				'outcome' => $limited ? 'email-limited' : ( $resend ? 'email-resent' : 'email-changed' ),
-				'detail'  => $email,
-			)
+		return array(
+			'outcome' => $limited ? 'email-limited' : ( $resend ? 'email-resent' : 'email-changed' ),
+			'detail'  => $email,
 		);
 	}
 
@@ -571,7 +741,8 @@ class NanoPost_Email_Check_Admin {
 	/**
 	 * The state of the canary, asked by the browser when the plugin screen opens. The
 	 * plugin calls "GET /check" at most once a minute. When the state changed, the answer
-	 * has the new HTML of the Email Canary part and of the log (escaped on the server).
+	 * has where tests go now and the new HTML of the verdict, the Email Canary part and
+	 * the log (escaped on the server).
 	 */
 	public static function ajax_canary_state() {
 		check_ajax_referer( self::STATE_ACTION );
@@ -586,12 +757,17 @@ class NanoPost_Email_Check_Admin {
 		self::render_canary();
 		$canary = (string) ob_get_clean();
 		ob_start();
+		self::render_status();
+		$status = (string) ob_get_clean();
+		ob_start();
 		self::render_log();
 		$log = (string) ob_get_clean();
 
 		wp_send_json_success(
 			array(
 				'changed' => true,
+				'where'   => self::current_where(),
+				'status'  => $status,
 				'canary'  => $canary,
 				'log'     => $log,
 			)
@@ -638,41 +814,67 @@ class NanoPost_Email_Check_Admin {
 		settings_errors();
 		self::render_code_errors();
 		self::render_send_notice();
+		self::enqueue_canary_assets();
+
+		echo '<div class="npec-layout"><div class="npec-main">';
+
 		// Section ids are stable hooks for styling, tests and documentation screenshots.
-		echo '<div id="nanopost-email-check-status">';
+		echo '<div id="nanopost-email-check-status" class="npec-box npec-banner">';
+		echo '<div id="nanopost-email-check-verdict" class="npec-verdict">';
 		self::render_status();
-		echo '<div id="nanopost-email-check-send">';
+		echo '</div>';
+		echo '<div id="nanopost-email-check-send" class="npec-banner-actions">';
 		self::render_send_form();
 		echo '</div>';
 		echo '</div>';
 
-		echo '<div id="nanopost-email-check-connection">';
-		self::render_connection();
-		echo '</div>';
-		self::enqueue_canary_assets();
-
-		echo '<form id="nanopost-email-check-settings" method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '">';
-		settings_fields( NanoPost_Email_Check_Settings::GROUP );
+		echo '<form id="nanopost-email-check-settings" class="npec-box" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="' . esc_attr( self::SAVE_ACTION ) . '" />';
+		wp_nonce_field( self::SAVE_ACTION );
 		do_settings_sections( self::PAGE );
-		submit_button();
+		submit_button( __( 'Save changes', 'nanopost-email-check' ) );
 		echo '</form>';
 
+		// Forms that buttons in the settings form submit (forms cannot be nested).
 		if ( '' !== NanoPost_Email_Check_Settings::webhook_url() ) {
 			echo '<form id="' . esc_attr( self::TEST_ALERT_FORM ) . '" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::TEST_ALERT_ACTION ) . '" />';
 			wp_nonce_field( self::TEST_ALERT_ACTION, '_wpnonce', false );
 			echo '</form>';
 		}
+		self::render_resend_form();
 
-		echo '<div id="nanopost-email-check-log">';
+		echo '<div id="nanopost-email-check-log" class="npec-box">';
 		self::render_log();
 		echo '</div>';
 
-		echo '<p id="nanopost-email-check-rate" class="description" style="margin-top:2em;">';
+		echo '<p id="nanopost-email-check-rate" class="description npec-footer">';
+		echo self::help_link( self::FORUM_URL, __( 'Ask in the support forum', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
 		echo self::help_link( self::REVIEW_URL, __( 'Rate this plugin on WordPress.org', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
 		echo '</p>';
 
 		echo '</div>';
+		self::render_sidebar();
+		echo '</div>';
+
+		echo '</div>';
+	}
+
+	/**
+	 * The small Email Canary box beside the page, only while tests go to the inbox. Its
+	 * button selects the Email Canary option in the settings.
+	 */
+	private static function render_sidebar() {
+		if ( 'canary' === self::current_where() ) {
+			return;
+		}
+		echo '<aside id="nanopost-email-check-offer" class="npec-side npec-box" aria-labelledby="nanopost-email-check-offer-title">';
+		echo '<h2 id="nanopost-email-check-offer-title">' . esc_html__( 'Email Canary', 'nanopost-email-check' ) . '</h2>';
+		echo '<p><strong>' . esc_html__( 'The canary in your WordPress mailbox.', 'nanopost-email-check' ) . '</strong></p>';
+		echo '<p>' . esc_html__( 'Know that each test email arrived, with its SPF, DKIM and DMARC results. If a test goes missing, an alert reaches you from outside your site.', 'nanopost-email-check' ) . '</p>';
+		echo '<p><label for="nanopost_email_check_where_canary" class="button">' . esc_html__( 'Set it up', 'nanopost-email-check' ) . '</label></p>';
+		echo '<p class="description">' . esc_html__( 'A nanoPost service. No sign-up, no password.', 'nanopost-email-check' ) . '</p>';
+		echo '</aside>';
 	}
 
 	/**
@@ -693,7 +895,7 @@ class NanoPost_Email_Check_Admin {
 			$outcome = isset( $outcome['outcome'] ) ? (string) $outcome['outcome'] : '';
 		}
 		$proof = '';
-		if ( in_array( $outcome, array( 'passed', 'failed', 'canary-on', 'canary-on-again', 'canary-over-limit' ), true ) ) {
+		if ( in_array( $outcome, array( 'passed', 'failed', 'canary-on', 'canary-on-new', 'canary-on-again', 'canary-over-limit' ), true ) ) {
 			$proof = get_transient( self::PROOF_PREFIX . get_current_user_id() );
 			delete_transient( self::PROOF_PREFIX . get_current_user_id() );
 			$proof = is_string( $proof ) && NanoPost_Email_Check_Connection::canary_active() ? $proof : '';
@@ -722,6 +924,13 @@ class NanoPost_Email_Check_Admin {
 		} elseif ( 'canary-on' === $outcome ) {
 			$class   = 'notice-success';
 			$message = __( 'Email Canary: turned on. A test email went out. Its arrival shows below.', 'nanopost-email-check' );
+		} elseif ( 'canary-on-new' === $outcome ) {
+			$class = 'notice-success';
+			/* translators: %s: email address. */
+			$message = sprintf( __( 'Email Canary: turned on as a new canary, because nanoPost deletes a canary 30 days after it stops. We sent a confirm email to %s. A test email went out; its arrival shows below.', 'nanopost-email-check' ), $extra );
+		} elseif ( 'canary-changed' === $outcome ) {
+			$class   = 'notice-warning';
+			$message = __( 'Email Canary changed while this page was open, so this save did not turn it on or off. Check "Where tests go" and save again.', 'nanopost-email-check' );
 		} elseif ( 'canary-on-again' === $outcome ) {
 			$class   = 'notice-success';
 			$message = __( 'Email Canary is on again.', 'nanopost-email-check' );
@@ -733,10 +942,7 @@ class NanoPost_Email_Check_Admin {
 			$message = __( 'Email Canary could not turn on again. See why below.', 'nanopost-email-check' );
 		} elseif ( 'canary-off' === $outcome ) {
 			$class   = 'notice-success';
-			$message = __( 'Email Canary is off. Email Check sends test emails to the address in the settings again. Email Canary keeps the history for 30 days.', 'nanopost-email-check' );
-		} elseif ( 'canary-off-ended' === $outcome ) {
-			$class   = 'notice-success';
-			$message = __( 'Email Canary is off. Email Check sends test emails to the address in the settings again.', 'nanopost-email-check' );
+			$message = __( 'Email Canary is off. Test emails go to your inbox again.', 'nanopost-email-check' );
 		} elseif ( 'canary-off-failed' === $outcome ) {
 			$class = 'notice-error';
 			/* translators: %s: error text or HTTP status. */
@@ -795,7 +1001,7 @@ class NanoPost_Email_Check_Admin {
 		}
 		$message = NanoPost_Email_Check_Connection::ENDED_SITE_CHANGED === $reason
 			? __( 'Email Canary is off: the site address changed (a copied or moved site). Turn it on again to use Email Canary from this address.', 'nanopost-email-check' )
-			: __( 'Email Canary is off: nanoPost ended it for this site (it was deleted in nanoPost, or stopped for more than 30 days). Email Check sends test emails to the address in the settings again.', 'nanopost-email-check' );
+			: __( 'Email Canary is off: nanoPost ended it for this site (it was deleted in nanoPost, or stopped for more than 30 days). Test emails go to your inbox again.', 'nanopost-email-check' );
 
 		echo '<div class="notice notice-warning nanopost-email-check-reconnect"><p>' . esc_html( $message ) . '</p><p>';
 		echo '<a href="#nanopost-email-check-connection">' . esc_html__( 'Turn on again', 'nanopost-email-check' ) . '</a> &middot; ';
@@ -846,19 +1052,60 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * The Email Canary area: the offer with the consent text, or the state of the canary
-	 * with what the owner can do. The inner part is replaced by the browser when a newer
-	 * state comes (assets/canary.js).
+	 * The state of Email Canary, under its option in "Where tests go": nothing before the
+	 * site connects. The browser replaces it when a newer state comes (assets/canary.js).
+	 * Problems with arrivals show in the status banner.
 	 */
-	private static function render_connection() {
-		echo '<h2>' . esc_html__( 'Email Canary', 'nanopost-email-check' ) . ' <span class="nanopost-email-check-tagline">' . esc_html__( 'Did it arrive? Does it keep arriving?', 'nanopost-email-check' ) . '</span></h2>';
-		echo '<div id="nanopost-email-check-canary">';
-		self::render_canary();
-		echo '</div>';
-
+	private static function render_canary() {
 		if ( ! NanoPost_Email_Check_Connection::is_connected() ) {
 			return;
 		}
+
+		$block = NanoPost_Email_Check_Canary::block();
+		if ( null === $block ) {
+			echo '<p>' . esc_html__( 'Email Canary: no state from nanoPost yet. It shows here after the next test email.', 'nanopost-email-check' ) . '</p>';
+		} else {
+			$address = self::alert_address( $block );
+			switch ( $block['watching'] ) {
+				case 'on':
+					if ( NanoPost_Email_Check_Canary::cannot_tell( $block ) ) {
+						echo '<p class="nanopost-email-check-state"><span aria-hidden="true">?</span> <strong>' . esc_html__( 'Email Canary cannot tell now.', 'nanopost-email-check' ) . '</strong> ' . esc_html__( 'Email Check sends your test emails as usual.', 'nanopost-email-check' ) . '</p>';
+						break;
+					}
+					echo '<p class="nanopost-email-check-state nanopost-email-check-state-on"><span aria-hidden="true">&#9679;</span> <strong>' . esc_html__( 'Email Canary is on.', 'nanopost-email-check' ) . '</strong> ' . esc_html__( 'It watches each test.', 'nanopost-email-check' ) . '</p>';
+					break;
+				case 'unconfirmed':
+					echo '<div class="notice notice-warning inline"><p><span aria-hidden="true">&#9650;</span> <strong>' . esc_html__( 'Alerts are OFF until you confirm.', 'nanopost-email-check' ) . '</strong> ';
+					/* translators: %s: email address. */
+					echo esc_html( sprintf( __( 'We sent an email to %s.', 'nanopost-email-check' ), $address ) );
+					if ( $block['confirm_by'] > 0 ) {
+						/* translators: %s: date and time. */
+						echo ' ' . esc_html( sprintf( __( 'Until %s, Email Canary shows here whether test emails arrive, but sends no alerts. Then it turns off.', 'nanopost-email-check' ), self::format_date( $block['confirm_by'] ) ) );
+					}
+					echo ' ' . self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_CONFIRM, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'Why confirm', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+					echo '</p>';
+					self::render_confirm_mail( $block );
+					echo '</div>';
+					break;
+				case 'over_limit':
+					echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__( 'Email Canary: alerts are OFF.', 'nanopost-email-check' ) . '</strong> ' . esc_html__( 'Your nanoPost account has reached its limit of sites. Remove one in nanoPost, or ask us for more.', 'nanopost-email-check' ) . '</p></div>';
+					break;
+				case 'stopped':
+					echo '<p class="nanopost-email-check-state"><strong>' . esc_html( self::stopped_text( $block['stopped_reason'], $address ) ) . '</strong></p>';
+					break;
+				default:
+					echo '<p>' . esc_html( NanoPost_Email_Check_Canary::open_text() ) . '</p>';
+			}
+
+			if ( 'on' === $block['watching'] ) {
+				self::render_alerts_to( $block );
+			}
+			if ( 'stopped' !== $block['watching'] && NanoPost_Email_Check_Canary::is_old( $block ) && $block['observed_at'] > 0 ) {
+				/* translators: %s: date and time. */
+				echo '<p class="description">' . esc_html( sprintf( __( 'This is the state as of %s. nanoPost has sent no newer one.', 'nanopost-email-check' ), self::format_date( $block['observed_at'] ) ) ) . '</p>';
+			}
+		}
+
 		$connection = NanoPost_Email_Check_Connection::get();
 		$too_old    = NanoPost_Email_Check_Connection::too_old_message();
 		if ( '' !== $too_old ) {
@@ -870,137 +1117,41 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * The state part of the Email Canary area.
+	 * "Alerts go to": the confirmed addresses, a failing one, and one waiting for its
+	 * confirm (with "Resend").
+	 *
+	 * @param array $block Block.
 	 */
-	private static function render_canary() {
-		if ( ! NanoPost_Email_Check_Connection::is_connected() ) {
-			self::render_offer();
-			return;
-		}
-
-		$block = NanoPost_Email_Check_Canary::block();
-		if ( null === $block ) {
-			echo '<p>' . esc_html__( 'Email Canary: no state from nanoPost yet. It shows here after the next test email.', 'nanopost-email-check' ) . '</p>';
-			self::render_canary_actions( true );
-			return;
-		}
-
-		// "Cannot tell" is about arrivals: it takes the place of "on", and does not hide a
-		// stop or a missing confirm. The rest of the area stays, so the owner can still
-		// change where alerts go.
-		$address = self::alert_address( $block );
-		switch ( $block['watching'] ) {
-			case 'on':
-				if ( NanoPost_Email_Check_Canary::cannot_tell( $block ) ) {
-					echo '<p class="nanopost-email-check-state"><span aria-hidden="true">?</span> <strong>' . esc_html__( 'Email Canary cannot tell now.', 'nanopost-email-check' ) . '</strong> ' . esc_html__( 'Email Check sends your test emails as usual.', 'nanopost-email-check' ) . '</p>';
-					break;
-				}
-				echo '<p class="nanopost-email-check-state nanopost-email-check-state-on"><span aria-hidden="true">&#9679;</span> <strong>' . esc_html__( 'Email Canary is on', 'nanopost-email-check' ) . '</strong></p>';
-				break;
-			case 'unconfirmed':
-				echo '<div class="notice notice-warning inline"><p><span aria-hidden="true">&#9650;</span> <strong>' . esc_html__( 'Alerts are OFF until you confirm.', 'nanopost-email-check' ) . '</strong> ';
-				/* translators: %s: email address. */
-				echo esc_html( sprintf( __( 'We sent an email to %s.', 'nanopost-email-check' ), $address ) );
-				if ( $block['confirm_by'] > 0 ) {
-					/* translators: %s: date and time. */
-					echo ' ' . esc_html( sprintf( __( 'Until %s, Email Canary shows here whether test emails arrive, but sends no alerts. Then it turns off.', 'nanopost-email-check' ), self::format_date( $block['confirm_by'] ) ) );
-				}
-				echo ' ' . self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_CONFIRM, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'Why confirm', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-				echo '</p>';
-				self::render_confirm_mail( $block, $address );
-				echo '</div>';
-				break;
-			case 'over_limit':
-				echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__( 'Email Canary: alerts are OFF.', 'nanopost-email-check' ) . '</strong> ' . esc_html__( 'Your nanoPost account has reached its limit of sites. Remove one in nanoPost, or ask us for more.', 'nanopost-email-check' ) . '</p></div>';
-				break;
-			case 'stopped':
-				echo '<p class="nanopost-email-check-state"><strong>' . esc_html( self::stopped_text( $block['stopped_reason'], $address ) ) . '</strong></p>';
-				break;
-			default:
-				echo '<p>' . esc_html( NanoPost_Email_Check_Canary::open_text() ) . '</p>';
-		}
-
-		foreach ( NanoPost_Email_Check_Canary::problems( $block ) as $problem ) {
-			echo '<div class="notice notice-error inline"><p><span aria-hidden="true">&#10005;</span> <strong>' . esc_html( NanoPost_Email_Check_Canary::problem_text( $problem ) ) . '</strong>';
-			$reason = 'missing' === $problem['type'] ? NanoPost_Email_Check_Canary::reason_text( $problem['reason'] ) : __( 'Real emails from this site can be refused.', 'nanopost-email-check' );
-			if ( 'missing' === $problem['type'] && '' === $reason && 'ok' === $block['sending'] && $problem['sent_at'] > 0 ) {
-				$reason = __( 'Email Check sent it, so it was probably lost or refused after that.', 'nanopost-email-check' );
+	private static function render_alerts_to( $block ) {
+		$confirmed = array();
+		$pending   = array();
+		$failing   = array();
+		foreach ( $block['alerts_to'] as $entry ) {
+			if ( 'pending' === $entry['state'] ) {
+				$pending[] = $entry['email'];
+			} elseif ( 'confirmed' === $entry['state'] ) {
+				$confirmed[] = $entry['email'];
+			} elseif ( 'failing' === $entry['state'] ) {
+				$confirmed[] = $entry['email'];
+				$failing[]   = $entry['email'];
+			} else {
+				/* translators: 1: email address, 2: "Open nanoPost to see." */
+				$confirmed[] = sprintf( __( '%1$s (%2$s)', 'nanopost-email-check' ), $entry['email'], NanoPost_Email_Check_Canary::open_text() );
 			}
-			if ( '' !== $reason ) {
-				echo ' ' . esc_html( $reason );
-			}
-			if ( null !== $block['alerts_to'] && '' !== $address ) {
-				/* translators: %s: email address. */
-				echo ' ' . esc_html( sprintf( __( 'We emailed %s.', 'nanopost-email-check' ), $address ) );
-			}
-			if ( '' !== $problem['help_url'] ) {
-				echo ' ' . self::help_link( $problem['help_url'], __( 'What to do', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-			}
-			echo '</p></div>';
 		}
-
-		if ( 'stopped' === $block['watching'] ) {
-			self::render_turn_on_form( self::confirmed_address( $block ), __( 'Turn on Email Canary', 'nanopost-email-check' ) );
-			self::render_open_link( $block );
-			return;
+		if ( array() !== $confirmed ) {
+			/* translators: %s: one or more email addresses. */
+			echo '<p class="nanopost-email-check-alerts-to">' . esc_html( sprintf( __( 'Alerts go to %s.', 'nanopost-email-check' ), implode( ', ', $confirmed ) ) ) . '</p>';
 		}
-
-		echo '<table class="form-table" role="presentation"><tbody>';
-		$arrival = $block['last_arrival'];
-		$label   = 'missing' === $block['arrival'] ? __( 'Last arrival', 'nanopost-email-check' ) : __( 'Last test', 'nanopost-email-check' );
-		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td>';
-		if ( null === $arrival || 0 === $arrival['received_at'] ) {
-			esc_html_e( 'No test email has arrived yet.', 'nanopost-email-check' );
-		} else {
-			/* translators: %s: date and time. */
-			echo esc_html( sprintf( __( 'Arrived %s', 'nanopost-email-check' ), self::format_time( $arrival['received_at'] ) ) ) . '<br />' . NanoPost_Email_Check_Canary::auth_labels( $arrival ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- auth_labels() escapes.
+		foreach ( $failing as $email ) {
+			/* translators: %s: email address. */
+			echo '<p><strong class="nanopost-email-check-failing">' . esc_html( sprintf( __( 'Email Canary: alerts do not reach %s.', 'nanopost-email-check' ), $email ) ) . '</strong></p>';
 		}
-		echo '</td></tr>';
-		if ( $block['next_expected_by'] > 0 && 'on' === $block['watching'] ) {
-			echo '<tr><th scope="row">' . esc_html__( 'Next test', 'nanopost-email-check' ) . '</th><td>';
-			/* translators: %s: date and time. */
-			echo esc_html( sprintf( __( 'Expected by %s', 'nanopost-email-check' ), self::format_time( $block['next_expected_by'] ) ) );
-			echo '</td></tr>';
+		if ( array() !== $pending ) {
+			/* translators: %s: email address. */
+			echo '<p class="description">' . esc_html( sprintf( __( 'Waiting for the confirm of %s. Alerts go there once it is confirmed.', 'nanopost-email-check' ), implode( ', ', $pending ) ) ) . '</p>';
+			self::render_confirm_mail( $block );
 		}
-		if ( 'on' === $block['watching'] ) {
-			echo '<tr><th scope="row">' . esc_html__( 'Alerts go to', 'nanopost-email-check' ) . '</th><td>';
-			$confirmed = array();
-			$pending   = array();
-			$failing   = array();
-			foreach ( $block['alerts_to'] as $entry ) {
-				if ( 'pending' === $entry['state'] ) {
-					$pending[] = $entry['email'];
-				} elseif ( 'confirmed' === $entry['state'] ) {
-					$confirmed[] = $entry['email'];
-				} elseif ( 'failing' === $entry['state'] ) {
-					$confirmed[] = $entry['email'];
-					$failing[]   = $entry['email'];
-				} else {
-					/* translators: 1: email address, 2: "Open nanoPost to see." */
-					$confirmed[] = sprintf( __( '%1$s (%2$s)', 'nanopost-email-check' ), $entry['email'], NanoPost_Email_Check_Canary::open_text() );
-				}
-			}
-			echo esc_html( implode( ', ', $confirmed ) );
-			foreach ( $failing as $email ) {
-				/* translators: %s: email address. */
-				echo '<br /><strong class="nanopost-email-check-failing">' . esc_html( sprintf( __( 'Email Canary: alerts do not reach %s.', 'nanopost-email-check' ), $email ) ) . '</strong>';
-			}
-			if ( array() !== $pending ) {
-				/* translators: %s: email address. */
-				echo '<br /><span class="description">' . esc_html( sprintf( __( 'Waiting for the confirm of %s. Alerts go there once it is confirmed.', 'nanopost-email-check' ), implode( ', ', $pending ) ) ) . '</span>';
-				self::render_confirm_mail( $block, end( $pending ) );
-			}
-			self::render_change_form( $address );
-			echo '</td></tr>';
-		}
-		echo '<tr><th scope="row">' . esc_html__( 'Webhook', 'nanopost-email-check' ) . '</th><td>' . esc_html( self::webhook_host() ) . '</td></tr>';
-		echo '</tbody></table>';
-
-		if ( NanoPost_Email_Check_Canary::is_old( $block ) && $block['observed_at'] > 0 ) {
-			/* translators: %s: date and time. */
-			echo '<p class="description">' . esc_html( sprintf( __( 'This is the state as of %s. nanoPost has sent no newer one.', 'nanopost-email-check' ), self::format_date( $block['observed_at'] ) ) ) . '</p>';
-		}
-		self::render_canary_actions( true, $block );
 	}
 
 	/**
@@ -1022,32 +1173,91 @@ class NanoPost_Email_Check_Admin {
 			case 'deactivated':
 				return __( 'Email Canary is off (the plugin was deactivated).', 'nanopost-email-check' );
 			default:
-				return __( 'Email Canary is off. Email Canary keeps the history for 30 days.', 'nanopost-email-check' );
+				return __( 'Email Canary is off.', 'nanopost-email-check' );
 		}
 	}
 
 	/**
-	 * The offer, when Email Canary is not on: the alert address, the button, and the
-	 * consent text (nothing is sent before the click).
+	 * The fields of the Email Canary option. While tests go to the inbox: the alert
+	 * address, what saving does, and the consent text (nothing is sent before the save).
+	 * While Email Canary is on: the alert address, which a save can change.
+	 *
+	 * @param string $where The current choice.
 	 */
-	private static function render_offer() {
-		$email = NanoPost_Email_Check_Connection::alert_email();
+	private static function render_canary_fields( $where ) {
+		$connected = NanoPost_Email_Check_Connection::is_connected();
+		$block     = NanoPost_Email_Check_Canary::block();
+
+		if ( 'canary' === $where ) {
+			if ( self::key_connected() ) {
+				echo '<p class="description">' . esc_html__( 'Turned on with an account key: alerts go to the address of the nanoPost account.', 'nanopost-email-check' ) . '</p>';
+			} else {
+				self::alert_field( self::alert_address( $block ) );
+				echo '<p class="description">' . esc_html__( 'Another address gets a confirm email. Alerts go there once it is confirmed.', 'nanopost-email-check' ) . ' ';
+				echo self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_CHANGE, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'More', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+				echo '</p>';
+			}
+			self::render_canary_links();
+			return;
+		}
+
+		if ( ! $connected ) {
+			self::render_key_line();
+		}
+		if ( ! self::site_is_public() ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site address is not public. Test emails from it may never leave the server.', 'nanopost-email-check' ) . '</p></div>';
+		}
+
+		$email = $connected ? self::confirmed_address( $block ) : NanoPost_Email_Check_Connection::alert_email();
 		if ( '' === $email ) {
 			$user  = wp_get_current_user();
 			$email = $user instanceof WP_User ? (string) $user->user_email : '';
 		}
+		self::alert_field( $email );
 
-		echo '<p>' . esc_html__( 'Email Check can tell you that WordPress sent the email. Email Canary checks that it arrived, and emails you when it does not.', 'nanopost-email-check' ) . '</p>';
-		self::render_key_line();
-		if ( ! self::site_is_public() ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site address is not public. Test emails from it may never leave the server.', 'nanopost-email-check' ) . '</p></div>';
+		$stopped = $connected && null !== $block && 'stopped' === $block['watching'];
+		echo '<p class="description nanopost-email-check-turn-on">';
+		if ( $stopped && 'not_confirmed' === $block['stopped_reason'] ) {
+			esc_html_e( 'Save to turn it on again. We send a new confirm email to this address. Another address starts a new Email Canary.', 'nanopost-email-check' );
+		} elseif ( $stopped ) {
+			esc_html_e( 'Save to turn it on again. Another address starts a new Email Canary; nanoPost keeps the history of this one for 30 days.', 'nanopost-email-check' );
+		} else {
+			esc_html_e( 'Save to turn it on. We send a link to this address to confirm alerts.', 'nanopost-email-check' );
 		}
-		self::render_turn_on_form( $email, __( 'Turn on Email Canary', 'nanopost-email-check' ) );
+		echo '</p>';
 		echo '<p class="description nanopost-email-check-consent">' . esc_html__( 'When you turn on Email Canary, this site sends to nanoPost: the site address, the alert address above, the site\'s time zone, the test interval, the webhook URL, and the versions of this plugin, WordPress and PHP. After each test it sends the test ID, the time, how the test started, and whether WordPress accepted the email, with the error text if it did not. nanoPost keeps the IP address of each call for 30 days. If an account key is set, the site sends it once, to add the site to that nanoPost account.', 'nanopost-email-check' ) . '</p>';
-		echo '<p>' . self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_SENT, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'What is sent to nanoPost', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-		echo ' &middot; ' . self::help_link( NanoPost_Email_Check_Help::TERMS_URL, __( 'Terms', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-		echo ' &middot; ' . self::help_link( NanoPost_Email_Check_Help::PRIVACY_URL, __( 'Privacy', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-		echo ' &middot; ' . self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_TURN_ON, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'How Email Canary works', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		self::render_canary_links( true );
+	}
+
+	/**
+	 * "Send alerts to [address]".
+	 *
+	 * @param string $email Pre-filled address.
+	 */
+	private static function alert_field( $email ) {
+		echo '<p><label for="' . esc_attr( self::ALERT_FIELD ) . '">' . esc_html__( 'Send alerts to', 'nanopost-email-check' ) . '</label><br />';
+		echo '<input type="email" class="regular-text" id="' . esc_attr( self::ALERT_FIELD ) . '" name="' . esc_attr( self::ALERT_FIELD ) . '" value="' . esc_attr( $email ) . '" autocomplete="email" /></p>';
+	}
+
+	/**
+	 * Links about the service: what the site sends, the terms and privacy pages, and how
+	 * Email Canary works.
+	 *
+	 * @param bool $all Also the terms and "How Email Canary works".
+	 */
+	private static function render_canary_links( $all = false ) {
+		echo '<p class="npec-links">';
+		if ( NanoPost_Email_Check_Connection::is_connected() ) {
+			self::render_open_link( NanoPost_Email_Check_Canary::block() );
+		}
+		echo self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_SENT, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'What is sent to nanoPost', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		if ( $all ) {
+			echo self::help_link( NanoPost_Email_Check_Help::TERMS_URL, __( 'Terms', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		}
+		echo self::help_link( NanoPost_Email_Check_Help::PRIVACY_URL, __( 'Privacy', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		if ( $all ) {
+			echo self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_TURN_ON, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'How Email Canary works', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		}
 		echo '</p>';
 	}
 
@@ -1074,7 +1284,7 @@ class NanoPost_Email_Check_Admin {
 				break;
 			case 'tried':
 			case 'ended':
-				$text = __( 'An account key is set in wp-config.php. It does not turn Email Canary on by itself again for this site address. Use the button below.', 'nanopost-email-check' );
+				$text = __( 'An account key is set in wp-config.php. It does not turn Email Canary on by itself again for this site address. Choose Email Canary and save.', 'nanopost-email-check' );
 				break;
 			default:
 				$text = __( 'An account key is set in wp-config.php. Email Canary turns on by itself in a moment, with alerts to the address of the nanoPost account.', 'nanopost-email-check' );
@@ -1083,85 +1293,41 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * "Send alerts to [address] [Turn on]".
+	 * Resend of the confirm email, or why it cannot go now. The button submits the resend
+	 * form after the settings form (forms cannot be nested).
 	 *
-	 * @param string $email Pre-filled address.
-	 * @param string $label Button text.
+	 * @param array $block Block.
 	 */
-	private static function render_turn_on_form( $email, $label ) {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="nanopost-email-check-turn-on">';
-		echo '<input type="hidden" name="action" value="' . esc_attr( self::TURN_ON_ACTION ) . '" />';
-		wp_nonce_field( self::TURN_ON_ACTION );
-		echo '<p><label for="nanopost_email_check_alert_email">' . esc_html__( 'Send alerts to', 'nanopost-email-check' ) . '</label> ';
-		echo '<input type="email" required class="regular-text" id="nanopost_email_check_alert_email" name="alert_email" value="' . esc_attr( $email ) . '" autocomplete="email" /> ';
-		submit_button( $label, 'primary', 'submit', false );
-		echo '</p></form>';
-	}
-
-	/**
-	 * Resend of the confirm email, or why it cannot go now.
-	 *
-	 * @param array  $block   Block.
-	 * @param string $address The address waiting for its confirm.
-	 */
-	private static function render_confirm_mail( $block, $address ) {
+	private static function render_confirm_mail( $block ) {
 		$mail = $block['confirm_mail'];
 		if ( null !== $mail && 'limited' === $mail['state'] ) {
 			echo '<p>' . esc_html__( 'Email Canary: we cannot send another confirm email now. Try again tomorrow. Proof of arrival still works.', 'nanopost-email-check' ) . '</p>';
 			return;
 		}
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="nanopost-email-check-resend">';
-		echo '<input type="hidden" name="action" value="' . esc_attr( self::ALERT_EMAIL_ACTION ) . '" />';
-		echo '<input type="hidden" name="alert_email" value="' . esc_attr( $address ) . '" />';
-		wp_nonce_field( self::ALERT_EMAIL_ACTION );
+		echo '<p class="nanopost-email-check-resend">';
 		if ( null !== $mail && $mail['next_allowed_at'] > time() ) {
 			echo '<button type="button" class="button" disabled="disabled">' . esc_html__( 'Resend', 'nanopost-email-check' ) . '</button> ';
 			/* translators: %s: date and time. */
 			echo '<span class="description">' . esc_html( sprintf( __( 'You can resend it after %s.', 'nanopost-email-check' ), self::format_date( $mail['next_allowed_at'] ) ) ) . '</span>';
 		} else {
-			submit_button( __( 'Resend', 'nanopost-email-check' ), 'secondary', 'submit', false );
+			echo '<button type="submit" class="button" form="' . esc_attr( self::RESEND_FORM ) . '">' . esc_html__( 'Resend', 'nanopost-email-check' ) . '</button>';
 		}
-		echo '</form>';
-		if ( 'unconfirmed' === $block['watching'] ) {
-			self::render_change_form( $address );
-		}
+		echo '</p>';
 	}
 
 	/**
-	 * "Change" the alert address: a new confirm email goes to the new address.
-	 *
-	 * @param string $address Current address.
+	 * The resend form: the address that waits for its confirm.
 	 */
-	private static function render_change_form( $address ) {
-		echo '<details class="nanopost-email-check-change" style="display:inline-block;"><summary>' . esc_html__( 'Change', 'nanopost-email-check' ) . '</summary>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	private static function render_resend_form() {
+		$block = NanoPost_Email_Check_Connection::is_connected() ? NanoPost_Email_Check_Canary::block() : null;
+		if ( null === $block ) {
+			return;
+		}
+		echo '<form id="' . esc_attr( self::RESEND_FORM ) . '" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ALERT_EMAIL_ACTION ) . '" />';
+		echo '<input type="hidden" name="alert_email" value="' . esc_attr( self::alert_address( $block ) ) . '" />';
 		wp_nonce_field( self::ALERT_EMAIL_ACTION );
-		echo '<p><label for="nanopost_email_check_new_alert_email" class="screen-reader-text">' . esc_html__( 'New alert address', 'nanopost-email-check' ) . '</label>';
-		echo '<input type="email" required class="regular-text" id="nanopost_email_check_new_alert_email" name="alert_email" value="' . esc_attr( $address ) . '" autocomplete="email" /> ';
-		submit_button( __( 'Send confirm email', 'nanopost-email-check' ), 'secondary', 'submit', false );
-		echo '</p><p class="description">' . esc_html__( 'Only where alerts go changes. The new address must confirm by email.', 'nanopost-email-check' ) . ' ';
-		echo self::help_link( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_CHANGE, NanoPost_Email_Check_Help::PLACE_CANARY ), __( 'More', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-		echo '</p></form></details>';
-	}
-
-	/**
-	 * "Turn Email Canary off" and "Open in nanoPost".
-	 *
-	 * @param bool       $off   Show the off button.
-	 * @param array|null $block Block, or null.
-	 */
-	private static function render_canary_actions( $off, $block = null ) {
-		echo '<div class="nanopost-email-check-canary-actions">';
-		if ( $off ) {
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			echo '<input type="hidden" name="action" value="' . esc_attr( self::TURN_OFF_ACTION ) . '" />';
-			wp_nonce_field( self::TURN_OFF_ACTION );
-			submit_button( __( 'Turn Email Canary off', 'nanopost-email-check' ), 'secondary', 'submit', false );
-			echo '</form>';
-		}
-		self::render_open_link( $block );
-		echo '</div>';
+		echo '</form>';
 	}
 
 	/**
@@ -1174,20 +1340,6 @@ class NanoPost_Email_Check_Admin {
 		if ( '' !== $url ) {
 			echo self::help_link( $url, __( 'Open in nanoPost', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
 		}
-	}
-
-	/**
-	 * The webhook as the owner set it: its host, or "none".
-	 *
-	 * @return string
-	 */
-	public static function webhook_host() {
-		$url = NanoPost_Email_Check_Settings::webhook_url();
-		if ( '' === $url ) {
-			return __( 'none', 'nanopost-email-check' );
-		}
-		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
-		return '' === $host ? $url : $host;
 	}
 
 	/**
@@ -1212,13 +1364,13 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * Styles for the SPF, DKIM and DMARC labels, and the script that asks for a newer
-	 * state when the screen opens (while connected).
+	 * Styles for the screen and the SPF, DKIM and DMARC labels, and the script that asks
+	 * for a newer state when the screen opens (while connected).
 	 */
 	private static function enqueue_canary_assets() {
 		wp_register_style( 'nanopost-email-check-canary', false, array(), NANOPOST_EMAIL_CHECK_VERSION );
 		wp_enqueue_style( 'nanopost-email-check-canary' );
-		wp_add_inline_style( 'nanopost-email-check-canary', NanoPost_Email_Check_Canary::label_css() );
+		wp_add_inline_style( 'nanopost-email-check-canary', NanoPost_Email_Check_Canary::label_css() . self::screen_css() );
 
 		if ( ! NanoPost_Email_Check_Connection::is_connected() ) {
 			return;
@@ -1231,8 +1383,41 @@ class NanoPost_Email_Check_Admin {
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( self::STATE_ACTION ),
 				'action'  => self::STATE_ACTION,
+				'where'   => self::current_where(),
 			)
 		);
+	}
+
+	/**
+	 * The screen's layout: one column of boxes, the Email Canary box beside it on a wide
+	 * screen. In a browser without :has(), both options of "Where tests go" stay open.
+	 *
+	 * @return string CSS.
+	 */
+	private static function screen_css() {
+		return '.npec-layout{display:flex;flex-wrap:wrap;align-items:flex-start;gap:20px;max-width:1240px;margin-top:12px}'
+			. '.npec-main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;gap:20px}'
+			. '.npec-side{flex:1 1 240px;max-width:320px}'
+			. '.npec-box{background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:8px 24px 16px;box-sizing:border-box;margin:0}'
+			. '.npec-side.npec-box{padding:4px 20px 12px}.npec-side h2{font-size:1.15em}'
+			. '.npec-banner{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:20px 24px}'
+			. '.npec-verdict{flex:1 1 420px;min-width:0;display:flex;gap:16px;align-items:flex-start}'
+			. '.npec-verdict-text{flex:1 1 auto;min-width:0}.npec-verdict-text p{margin:4px 0}'
+			. '.npec-icon{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600}'
+			. '.npec-icon-good{background:#edfaef;color:#007017}.npec-icon-bad{background:#fcf0f1;color:#b32d2e}.npec-icon-none{background:#f0f0f1;color:#50575e}'
+			. '.npec-title{margin:6px 0 4px;padding:0;font-size:1.4em}.npec-title-bad{color:#b32d2e}'
+			. '.npec-banner-actions form{margin:0}.npec-main>form:not(.npec-box){display:none}'
+			. '.npec-option{border:1px solid #dcdcde;border-radius:4px;padding:10px 14px;margin:0 0 10px;max-width:680px}'
+			. '.npec-option:has(input[type=radio]:checked){border-color:#2271b1;background:#f6f7f7}'
+			. '.npec-option:not(:has(input[type=radio]:checked)) .npec-detail{display:none}'
+			. '.npec-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600}'
+			. '.npec-choice input[type=radio]{margin:0 4px 0 0}'
+			. '.npec-tag{font-size:11px;font-weight:600;padding:0 7px;border:1px solid #c3c4c7;border-radius:10px;color:#50575e;background:#fff;line-height:1.7}'
+			. '.npec-option .notice.inline{margin:8px 0}'
+			. '.npec-links a{margin-right:14px}.npec-footer a{margin-right:20px}'
+			. '.npec-chip{display:inline-block;padding:0 7px;border-radius:3px;font-size:12px;line-height:1.8;white-space:nowrap}'
+			. '.npec-chip-sent{background:#f0f0f1;color:#1d2327}.npec-chip-fail{background:#fcf0f1;color:#8a2424}.npec-chip-ok{background:#edfaef;color:#005c12}'
+			. '.npec-scroll{overflow-x:auto}.npec-log{min-width:520px}.npec-log td{vertical-align:top}';
 	}
 
 	/**
@@ -1252,9 +1437,9 @@ class NanoPost_Email_Check_Admin {
 		$arrival = isset( $canary['arrival'] ) ? (string) $canary['arrival'] : '';
 		if ( 'arrived' === $arrival ) {
 			$time = isset( $canary['arrived_at'] ) ? (int) $canary['arrived_at'] : 0;
-			$html = '<strong style="color:#00a32a;">' . esc_html__( 'Arrived', 'nanopost-email-check' ) . '</strong>';
+			$html = '<strong class="npec-chip npec-chip-ok">' . esc_html__( 'Arrived', 'nanopost-email-check' ) . '</strong>';
 			if ( $time > 0 ) {
-				$html .= ' ' . esc_html( self::format_date( $time ) );
+				$html .= ' ' . esc_html( self::format_short( $time ) );
 			}
 			$results = array();
 			foreach ( array( 'spf', 'dkim', 'dmarc' ) as $key ) {
@@ -1263,7 +1448,7 @@ class NanoPost_Email_Check_Admin {
 			return $html . '<br />' . NanoPost_Email_Check_Canary::auth_labels( $results );
 		}
 		if ( 'missing' === $arrival ) {
-			$html   = '<strong style="color:#d63638;">' . esc_html__( 'Did not arrive', 'nanopost-email-check' ) . '</strong>';
+			$html   = '<strong class="npec-chip npec-chip-fail">' . esc_html__( 'Did not arrive', 'nanopost-email-check' ) . '</strong>';
 			$reason = NanoPost_Email_Check_Canary::reason_text( isset( $canary['reason'] ) ? (string) $canary['reason'] : '' );
 			if ( '' !== $reason ) {
 				$html .= '<br />' . esc_html( $reason );
@@ -1283,42 +1468,93 @@ class NanoPost_Email_Check_Admin {
 	}
 
 	/**
-	 * Last result, schedule state and next scheduled run, with help links.
+	 * The verdict in the status banner: one line that says how the last test went, the
+	 * last and next test, and what to do when something is wrong.
 	 */
 	private static function render_status() {
 		$latest = NanoPost_Email_Check_Log::latest();
 		$next   = NanoPost_Email_Check_Scheduler::next_run();
 		$stale  = NanoPost_Email_Check_Alerts::stale_since();
+		$block  = NanoPost_Email_Check_Connection::canary_active() ? NanoPost_Email_Check_Canary::block() : null;
 
-		echo '<h2>' . esc_html__( 'Email Check', 'nanopost-email-check' ) . ' <span class="nanopost-email-check-tagline">' . esc_html__( 'Can this site send email?', 'nanopost-email-check' ) . '</span></h2>';
-		echo '<table class="form-table" role="presentation"><tbody>';
+		$problems = NanoPost_Email_Check_Canary::problems( $block );
+		$arrival  = null !== $block ? $block['last_arrival'] : null;
+		$arrived  = null !== $block && 'arrived' === $block['arrival'] && null !== $arrival && $arrival['received_at'] > 0 && ! NanoPost_Email_Check_Canary::cannot_tell( $block );
 
-		echo '<tr><th scope="row">' . esc_html__( 'Last test', 'nanopost-email-check' ) . '</th><td>';
 		if ( null === $latest ) {
-			esc_html_e( 'No test has run yet. Use "Send test now" below.', 'nanopost-email-check' );
+			$state = 'none';
+			$title = __( 'No test has run yet.', 'nanopost-email-check' );
+		} elseif ( ! $latest->passed ) {
+			$state = 'bad';
+			$title = __( 'The last test could not be sent.', 'nanopost-email-check' );
+		} elseif ( array() !== $problems ) {
+			$state = 'bad';
+			$title = 'missing' === $problems[0]['type']
+				? __( 'The last test did not arrive.', 'nanopost-email-check' )
+				/* translators: %s: names such as "DMARC" or "SPF and DMARC". */
+				: sprintf( __( 'The last test arrived, but did not pass %s.', 'nanopost-email-check' ), NanoPost_Email_Check_Canary::name_list( $problems[0]['failing'] ) );
+		} elseif ( $arrived ) {
+			$state = 'good';
+			$title = __( 'Email is arriving.', 'nanopost-email-check' );
 		} else {
-			printf(
-				'%1$s &middot; %2$s',
-				wp_kses_post( self::status_badge( $latest->passed ) ),
-				esc_html( self::format_time( $latest->time ) )
-			);
-			if ( $latest->passed ) {
-				echo ' &middot; ' . self::help_link( NanoPost_Email_Check_Help::pass( NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'What a pass means', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-			} else {
-				echo '<br /><code>' . esc_html( $latest->error_message() ) . '</code> &middot; ';
-				echo self::help_link( NanoPost_Email_Check_Help::for_failure( $latest, NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'What this error means', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-			}
+			$state = 'good';
+			$title = __( 'Email is sending.', 'nanopost-email-check' );
 		}
-		echo '</td></tr>';
+
+		$icons = array(
+			'good' => '&#10003;',
+			'bad'  => '&#10005;',
+			'none' => '&#8211;',
+		);
+		echo '<div class="npec-icon npec-icon-' . esc_attr( $state ) . '" aria-hidden="true">' . $icons[ $state ] . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed entities.
+		echo '<div class="npec-verdict-text">';
+		echo '<h2 class="npec-title npec-title-' . esc_attr( $state ) . '">' . esc_html( $title ) . '</h2>';
+
+		$facts = array();
+		if ( null !== $latest ) {
+			/* translators: %s: date and time. */
+			$facts[] = sprintf( __( 'Last test sent %s', 'nanopost-email-check' ), self::format_short_time( $latest->time ) );
+		}
+		if ( $arrived ) {
+			/* translators: %s: date and time. */
+			$facts[] = sprintf( __( 'Arrived %s', 'nanopost-email-check' ), self::format_short_time( $arrival['received_at'] ) );
+		}
+		if ( null === $stale && $next ) {
+			/* translators: %s: date and time. */
+			$facts[] = sprintf( __( 'Next test %s', 'nanopost-email-check' ), self::format_short_time( $next ) );
+		} elseif ( null === $stale ) {
+			$facts[] = __( 'Not scheduled', 'nanopost-email-check' );
+		}
+		if ( array() !== $facts ) {
+			echo '<p>' . implode( ' &middot; ', array_map( 'esc_html', $facts ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each part is escaped.
+		}
 
 		$mailer = null === $latest ? '' : NanoPost_Email_Check_Mailer::describe( $latest->mailer );
 		if ( '' !== $mailer ) {
-			echo '<tr><th scope="row">' . esc_html__( 'Sends by', 'nanopost-email-check' ) . '</th><td>' . esc_html( $mailer ) . '</td></tr>';
+			echo '<p class="description nanopost-email-check-mailer">' . esc_html( $mailer ) . '</p>';
 		}
 
-		echo '<tr><th scope="row">' . esc_html__( 'Schedule', 'nanopost-email-check' ) . '</th><td>';
+		if ( $arrived ) {
+			echo '<p>' . NanoPost_Email_Check_Canary::auth_labels( $arrival ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- auth_labels() escapes.
+		}
+
+		if ( null !== $latest && ! $latest->passed ) {
+			echo '<p><code>' . esc_html( $latest->error_message() ) . '</code> ';
+			echo self::help_link( NanoPost_Email_Check_Help::for_failure( $latest, NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'What this error means', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+			echo '</p>';
+		} elseif ( null !== $latest && null === $block ) {
+			echo '<p>' . self::help_link( NanoPost_Email_Check_Help::pass( NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'What a pass means', 'nanopost-email-check' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+		}
+
+		if ( null !== $block ) {
+			self::render_problems( $block, $problems );
+			if ( 'on' === $block['watching'] && NanoPost_Email_Check_Canary::cannot_tell( $block ) ) {
+				echo '<p>' . esc_html__( 'Email Canary cannot tell now. Email Check sends your test emails as usual.', 'nanopost-email-check' ) . '</p>';
+			}
+		}
+
 		if ( null !== $stale ) {
-			echo '<strong style="color:#d63638;">' . esc_html__( 'Stopped', 'nanopost-email-check' ) . '</strong> &middot; ';
+			echo '<p class="npec-stale"><strong>' . esc_html__( 'The schedule stopped.', 'nanopost-email-check' ) . '</strong> ';
 			echo esc_html(
 				sprintf(
 					/* translators: %s: date and time. */
@@ -1327,54 +1563,57 @@ class NanoPost_Email_Check_Admin {
 				)
 			);
 			if ( NanoPost_Email_Check_Alerts::wp_cron_disabled() ) {
-				echo '<br />' . esc_html__( 'DISABLE_WP_CRON is set in wp-config.php, so a cron job on the server must run wp-cron.php.', 'nanopost-email-check' );
+				echo ' ' . esc_html__( 'DISABLE_WP_CRON is set in wp-config.php, so a cron job on the server must run wp-cron.php.', 'nanopost-email-check' );
 			}
-			echo ' &middot; ' . self::help_link( NanoPost_Email_Check_Help::cron( NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'How to fix WP-Cron', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
-		} elseif ( $next ) {
-			echo esc_html(
-				sprintf(
-					/* translators: 1: schedule name such as "Daily", 2: date and time. */
-					__( '%1$s. Next test: %2$s', 'nanopost-email-check' ),
-					NanoPost_Email_Check_Settings::intervals()[ NanoPost_Email_Check_Settings::interval() ],
-					self::format_time( $next )
-				)
-			);
-		} else {
-			esc_html_e( 'Not scheduled.', 'nanopost-email-check' );
+			echo ' ' . self::help_link( NanoPost_Email_Check_Help::cron( NanoPost_Email_Check_Help::PLACE_STATUS ), __( 'How to fix WP-Cron', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+			echo '</p>';
 		}
-		echo '</td></tr>';
-
-		// Each area repeats only what the owner set: where test emails go, and the webhook.
-		echo '<tr><th scope="row">' . esc_html__( 'Test emails go to', 'nanopost-email-check' ) . '</th><td>';
-		echo esc_html( NanoPost_Email_Check_Connection::canary_active() ? __( 'Email Canary', 'nanopost-email-check' ) : implode( ', ', NanoPost_Email_Check_Settings::recipients() ) );
-		echo '</td></tr>';
-		echo '<tr><th scope="row">' . esc_html__( 'Webhook', 'nanopost-email-check' ) . '</th><td>' . esc_html( self::webhook_host() ) . '</td></tr>';
-
-		echo '</tbody></table>';
+		echo '</div>';
 	}
 
 	/**
-	 * "Send test now" form. Posts to admin-post.php.
+	 * The open Email Canary problems, under the verdict: why, who was emailed, what to do.
+	 *
+	 * @param array   $block    Block.
+	 * @param array[] $problems Problems (NanoPost_Email_Check_Canary::problems()).
+	 */
+	private static function render_problems( $block, $problems ) {
+		$address = self::alert_address( $block );
+		foreach ( $problems as $problem ) {
+			echo '<p class="nanopost-email-check-problem">' . esc_html( NanoPost_Email_Check_Canary::problem_text( $problem ) );
+			$reason = 'missing' === $problem['type'] ? NanoPost_Email_Check_Canary::reason_text( $problem['reason'] ) : __( 'Real emails from this site can be refused.', 'nanopost-email-check' );
+			if ( 'missing' === $problem['type'] && '' === $reason && 'ok' === $block['sending'] && $problem['sent_at'] > 0 ) {
+				$reason = __( 'Email Check sent it, so it was probably lost or refused after that.', 'nanopost-email-check' );
+			}
+			if ( '' !== $reason ) {
+				echo ' ' . esc_html( $reason );
+			}
+			if ( null !== $block['alerts_to'] && '' !== $address ) {
+				/* translators: %s: email address. */
+				echo ' ' . esc_html( sprintf( __( 'We emailed %s.', 'nanopost-email-check' ), $address ) );
+			}
+			if ( '' !== $problem['help_url'] ) {
+				echo ' ' . self::help_link( $problem['help_url'], __( 'What to do', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
+			}
+			echo '</p>';
+		}
+	}
+
+	/**
+	 * "Send test now" form. Posts to admin-post.php. It sends to where tests go now, as
+	 * saved.
 	 */
 	private static function render_send_form() {
-		echo '<p class="description">' . esc_html(
-			NanoPost_Email_Check_Connection::canary_active()
-				? __( 'Send one test email to Email Canary now, and see whether it arrives. Save any changed settings first.', 'nanopost-email-check' )
-				: sprintf(
-					/* translators: %s: recipient email address. */
-					__( 'Send one test email to %s now. Save any changed settings first.', 'nanopost-email-check' ),
-					NanoPost_Email_Check_Settings::recipient()
-				)
-		) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::SEND_ACTION ) . '" />';
 		wp_nonce_field( self::SEND_ACTION );
-		submit_button( __( 'Send test now', 'nanopost-email-check' ), 'secondary', 'submit', false );
+		submit_button( __( 'Send test now', 'nanopost-email-check' ), 'primary', 'submit', false );
 		echo '</form>';
 	}
 
 	/**
-	 * Result log table.
+	 * Result log table: when, the result (sent or not, and what Email Canary saw), and
+	 * where the test went.
 	 */
 	private static function render_log() {
 		$results = NanoPost_Email_Check_Log::all();
@@ -1386,48 +1625,37 @@ class NanoPost_Email_Check_Admin {
 			return;
 		}
 
-		echo '<table class="widefat striped"><thead><tr>';
-		echo '<th scope="col">' . esc_html__( 'Time', 'nanopost-email-check' ) . '</th>';
-		echo '<th scope="col">' . esc_html__( 'Email Check', 'nanopost-email-check' ) . '</th>';
-		$canary = array() !== array_filter( wp_list_pluck( $results, 'test_id' ) ) || NanoPost_Email_Check_Connection::is_connected();
-		if ( $canary ) {
-			echo '<th scope="col">' . esc_html__( 'Email Canary', 'nanopost-email-check' ) . '</th>';
-		}
-		echo '<th scope="col">' . esc_html__( 'Started by', 'nanopost-email-check' ) . '</th>';
+		echo '<div class="npec-scroll"><table class="widefat striped npec-log"><thead><tr>';
+		echo '<th scope="col">' . esc_html__( 'When', 'nanopost-email-check' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Result', 'nanopost-email-check' ) . '</th>';
 		echo '<th scope="col">' . esc_html__( 'Sent to', 'nanopost-email-check' ) . '</th>';
-		echo '<th scope="col">' . esc_html__( 'Error', 'nanopost-email-check' ) . '</th>';
 		echo '</tr></thead><tbody>';
 
 		$results = array_values( $results );
 		foreach ( $results as $index => $result ) {
 			echo '<tr>';
-			echo '<td>' . esc_html( self::format_time( $result->time ) ) . '</td>';
+			echo '<td>' . esc_html( self::format_short( $result->time ) ) . '<br /><span class="description nanopost-email-check-trigger">' . esc_html( $result->trigger_label() ) . '</span></td>';
 			echo '<td>' . wp_kses_post( self::status_badge( $result->passed ) );
+			if ( '' !== $result->test_id && $result->passed ) {
+				echo ' <span class="nanopost-email-check-canary-cell">' . self::canary_cell( $result ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- canary_cell() escapes.
+			}
 			// The mailer only where it helps: on a failure, and where it changed from the
-			// older row below. The Status section always shows the current one.
+			// older row below. The status banner always shows the current one.
 			$mailer = NanoPost_Email_Check_Mailer::short_label( $result->mailer );
 			$older  = isset( $results[ $index + 1 ] ) ? NanoPost_Email_Check_Mailer::short_label( $results[ $index + 1 ]->mailer ) : null;
 			if ( '' !== $mailer && ( ! $result->passed || $mailer !== $older ) ) {
 				echo '<br /><span class="description" style="overflow-wrap:anywhere;">' . esc_html( $mailer ) . '</span>';
 			}
-			echo '</td>';
-			if ( $canary ) {
-				echo '<td class="nanopost-email-check-canary-cell">' . self::canary_cell( $result ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- canary_cell() escapes.
-			}
-			echo '<td>' . esc_html( $result->trigger_label() ) . '</td>';
-			echo '<td>' . esc_html( self::recipient_label( $result ) ) . '</td>';
-			echo '<td>';
-			if ( $result->passed ) {
-				echo '&mdash;';
-			} else {
-				echo '<code>' . esc_html( $result->error_message() ) . '</code> ';
+			if ( ! $result->passed ) {
+				echo '<br /><code>' . esc_html( $result->error_message() ) . '</code> ';
 				echo self::help_link( NanoPost_Email_Check_Help::for_failure( $result, NanoPost_Email_Check_Help::PLACE_LOG ), __( 'What this means', 'nanopost-email-check' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in help_link().
 			}
 			echo '</td>';
+			echo '<td style="overflow-wrap:anywhere;">' . esc_html( self::recipient_label( $result ) ) . '</td>';
 			echo '</tr>';
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -1449,8 +1677,8 @@ class NanoPost_Email_Check_Admin {
 	 */
 	private static function status_badge( $passed ) {
 		return $passed
-			? '<strong style="color:#00a32a;">' . esc_html__( 'Sent', 'nanopost-email-check' ) . '</strong>'
-			: '<strong style="color:#d63638;">' . esc_html__( 'Could not send', 'nanopost-email-check' ) . '</strong>';
+			? '<strong class="npec-chip npec-chip-sent">' . esc_html__( 'Sent', 'nanopost-email-check' ) . '</strong>'
+			: '<strong class="npec-chip npec-chip-fail">' . esc_html__( 'Could not send', 'nanopost-email-check' ) . '</strong>';
 	}
 
 	/**
@@ -1479,6 +1707,33 @@ class NanoPost_Email_Check_Admin {
 	 */
 	public static function format_date( $time ) {
 		return (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time );
+	}
+
+	/**
+	 * Short site-local date and time for the log: month and day (and the year when it is
+	 * not this year), then the time.
+	 *
+	 * @param int $time Unix time.
+	 * @return string
+	 */
+	public static function format_short( $time ) {
+		$date = wp_date( 'Y', $time ) === wp_date( 'Y' ) ? 'M j' : 'M j, Y';
+		return (string) wp_date( $date . ', ' . get_option( 'time_format' ), $time );
+	}
+
+	/**
+	 * Short site-local date and time, plus "x ago" or "in x".
+	 *
+	 * @param int $time Unix time.
+	 * @return string
+	 */
+	public static function format_short_time( $time ) {
+		$diff = human_time_diff( $time, time() );
+		return $time <= time()
+			/* translators: 1: date and time, 2: time span such as "5 mins". */
+			? sprintf( __( '%1$s (%2$s ago)', 'nanopost-email-check' ), self::format_short( $time ), $diff )
+			/* translators: 1: date and time, 2: time span such as "5 mins". */
+			: sprintf( __( '%1$s (in %2$s)', 'nanopost-email-check' ), self::format_short( $time ), $diff );
 	}
 
 	/**

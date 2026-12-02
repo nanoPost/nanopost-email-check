@@ -470,15 +470,17 @@ NanoPost_Email_Check_Log::update_test(
 );
 $np_x    = np_xpath( np_render_screen() );
 $np_area = $np_x->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
-np_assert( false !== strpos( $np_area, 'Email Canary is on' ) && false !== strpos( $np_area, 'owner@example.com' ) && false !== strpos( $np_area, 'Expected by' ), 'on: the state, the alert address in full, the next deadline', $np_area );
-np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-canary"]//span[contains(@class,"nanopost-email-check-auth-warn") and contains(., "DKIM not signed")]' )->length, 'the last arrival: a warning label "DKIM not signed", with a mark' );
-np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-log"]//th[.="Email Canary"]' )->length, 'the log has an Email Canary column' );
-$np_cell = $np_x->query( '//td[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent;
+np_assert( false !== strpos( $np_area, 'Email Canary is on' ) && false !== strpos( $np_area, 'owner@example.com' ), 'on: the state, the alert address in full', $np_area );
+$np_verdict = $np_x->query( '//div[@id="nanopost-email-check-verdict"]' )->item( 0 )->textContent;
+np_assert( false !== strpos( $np_verdict, 'Email is arriving.' ) && false !== strpos( $np_verdict, 'Arrived ' ), 'on, arrived: the verdict says email is arriving, with the last arrival', $np_verdict );
+np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-verdict"]//span[contains(@class,"nanopost-email-check-auth-warn") and contains(., "DKIM not signed")]' )->length, 'the last arrival: a warning label "DKIM not signed", with a mark' );
+np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-log"]//th[.="Result"]' )->length && 0 === $np_x->query( '//div[@id="nanopost-email-check-log"]//th[.="Error"]' )->length, 'the log: one Result column, no Error column' );
+$np_cell = $np_x->query( '//span[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent;
 np_assert( false !== strpos( $np_cell, 'Arrived' ) && false !== strpos( $np_cell, 'SPF' ), 'the log row: arrived, with the labels', $np_cell );
 
 $np_set( $np_missing );
-$np_area = np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
-np_assert( false !== strpos( $np_area, 'did not arrive' ) && false !== strpos( $np_area, 'blocklist' ), 'a problem shows on the plugin screen too', $np_area );
+$np_area = np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-verdict"]' )->item( 0 )->textContent;
+np_assert( false !== strpos( $np_area, 'The last test did not arrive.' ) && false !== strpos( $np_area, 'blocklist' ), 'a problem shows in the verdict on the plugin screen too', $np_area );
 $np_set( array( 'receive_path' => 'unknown' ) );
 $np_area = np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
 np_assert( false !== strpos( $np_area, 'Email Canary cannot tell now.' ) && false === strpos( $np_area, 'did not arrive' ), 'our own outage: "cannot tell now"', $np_area );
@@ -517,11 +519,11 @@ np_assert( false !== strpos( $np_area, 'Email Canary: alerts do not reach owner@
 
 // The cells for the other states.
 NanoPost_Email_Check_Log::update_test( $np_r->test_id, array( 'arrival' => 'unknown' ) );
-np_assert( false !== strpos( np_xpath( np_render_screen() )->query( '//td[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'cannot tell now' ), 'log row: "cannot tell now"' );
+np_assert( false !== strpos( np_xpath( np_render_screen() )->query( '//span[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'cannot tell now' ), 'log row: "cannot tell now"' );
 NanoPost_Email_Check_Log::update_test( $np_r->test_id, array( 'arrival' => 'waiting' ) );
-np_assert( 'No result yet' === np_xpath( np_render_screen() )->query( '//td[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'log row: "No result yet", never "missing"' );
+np_assert( 'No result yet' === np_xpath( np_render_screen() )->query( '//span[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'log row: "No result yet", never "missing"' );
 NanoPost_Email_Check_Log::update_test( $np_r->test_id, array( 'arrival' => 'eaten' ) );
-np_assert( 'Open nanoPost to see.' === np_xpath( np_render_screen() )->query( '//td[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'log row: an unknown value' );
+np_assert( 'Open nanoPost to see.' === np_xpath( np_render_screen() )->query( '//span[contains(@class,"nanopost-email-check-canary-cell")]' )->item( 0 )->textContent, 'log row: an unknown value' );
 
 // The state from the screen: admin-ajax, GET /check at most once a minute.
 add_filter( 'wp_doing_ajax', '__return_true' );
