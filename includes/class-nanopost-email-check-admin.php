@@ -235,6 +235,13 @@ class NanoPost_Email_Check_Admin {
 		echo '<div class="npec-option" id="nanopost-email-check-connection">';
 		self::where_radio( 'canary', __( 'Email Canary', 'nanopost-email-check' ), $where, $locked );
 		echo '<p class="description">' . esc_html__( 'Proof that each test arrived, SPF, DKIM and DMARC results, and alerts from outside your site.', 'nanopost-email-check' ) . '</p>';
+		// Shown whichever option is chosen: they say what happens without a click.
+		if ( ! NanoPost_Email_Check_Connection::is_connected() ) {
+			self::render_key_line();
+		}
+		if ( ! self::site_is_public() ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site address is not public. Test emails from it may never leave the server.', 'nanopost-email-check' ) . '</p></div>';
+		}
 		echo '<div id="nanopost-email-check-canary">';
 		self::render_canary();
 		echo '</div>';
@@ -1199,13 +1206,6 @@ class NanoPost_Email_Check_Admin {
 			}
 			self::render_canary_links();
 			return;
-		}
-
-		if ( ! $connected ) {
-			self::render_key_line();
-		}
-		if ( ! self::site_is_public() ) {
-			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'This site address is not public. Test emails from it may never leave the server.', 'nanopost-email-check' ) . '</p></div>';
 		}
 
 		$email = $connected ? self::confirmed_address( $block ) : NanoPost_Email_Check_Connection::alert_email();
