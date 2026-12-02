@@ -74,6 +74,9 @@ async function shoot(browser, state, shot) {
   for (const [selector, value] of Object.entries(s.replace || {})) {
     await page.$eval(selector, (el, v) => { if ('value' in el) el.value = v; else el.textContent = v; }, value);
   }
+  for (const selector of s.click || []) {
+    await page.click(selector);
+  }
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo(0, 0));
 

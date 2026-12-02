@@ -31,8 +31,8 @@
 				"wp eval-file wp-content/plugins/nanopost-email-check/screenshots/scenes.php canary on"
 			],
 			"full": true,
-			"caption": "The plugin screen at Tools > Email Check: the Email Check and Email Canary areas, the settings and the recent tests.",
-			"alt": "The plugin screen: the last test was sent, how the site sends, the schedule, Email Canary is on with the last arrival and its SPF, DKIM and DMARC labels, the settings, and the recent tests.",
+			"caption": "The plugin screen at Tools > Email Check: the status of the last test, the settings with where tests go, and the recent tests.",
+			"alt": "The plugin screen: Email is arriving, with the last test, the last arrival and its SPF, DKIM and DMARC labels; the settings, with Email Canary chosen under Where tests go; and the recent tests.",
 			"block": [
 				"**/assets/proof.js*",
 				"**/assets/canary.js*"
@@ -95,8 +95,8 @@
 			],
 			"from": "#nanopost-email-check-status",
 			"to": "#nanopost-email-check-settings",
-			"caption": "The Email Check area, the Email Canary offer and the settings.",
-			"alt": "The Email Check area with the last test sent, how the site sends, the schedule and where test emails go; the Email Canary offer; and the settings: recipient, schedule and a Slack webhook URL."
+			"caption": "The status banner and the settings.",
+			"alt": "The status banner: Email is sending, with the last and next test, how the site sends, and the button Send test now. The settings: Where tests go, with Your inbox chosen and its address field, and Email Canary as the other option; Test how often; and Chat alerts with a Slack webhook URL."
 		},
 		{
 			"id": "help-log",
@@ -211,10 +211,13 @@
 			"hide": [
 				"#wpadminbar"
 			],
+			"click": [
+				"#nanopost_email_check_where_canary"
+			],
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
-			"caption": "The Email Canary area before it is on.",
-			"alt": "The Email Canary area: a short offer, the field Send alerts to with you@example.com, the button Turn on Email Canary, the text of what the site sends, and links to what is sent, the terms and the privacy policy."
+			"caption": "The Email Canary option before it is on.",
+			"alt": "The Email Canary option under Where tests go, chosen: what it gives, the field Send alerts to with you@example.com, the text Save to turn it on, the text of what the site sends, and links to what is sent, the terms, the privacy policy and how Email Canary works."
 		},
 		{
 			"id": "canary-on",
@@ -235,7 +238,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Email Canary is on.",
-			"alt": "The Email Canary area: Email Canary is on, the last test arrived with SPF and DMARC passed and DKIM not signed, the next test is expected by a time, alerts go to you@example.com with a Change link, the webhook, and the button Turn Email Canary off."
+			"alt": "The Email Canary option, chosen: Email Canary is on and watches each test, alerts go to you@example.com, the field Send alerts to, and links to nanoPost, what is sent and the privacy policy."
 		},
 		{
 			"id": "canary-unconfirmed",
@@ -256,7 +259,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Alerts are off until you confirm.",
-			"alt": "The Email Canary area: Alerts are OFF until you confirm, we sent an email to you@example.com, the time when the 24 hours end, and the Resend and Change controls."
+			"alt": "The Email Canary option: Alerts are OFF until you confirm, we sent an email to you@example.com, the time when the 24 hours end, the Resend button, and the field Send alerts to for another address."
 		},
 		{
 			"id": "canary-change",
@@ -277,7 +280,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "A new alert address waits for its confirm.",
-			"alt": "The Email Canary area: alerts go to you@example.com, and the text Waiting for the confirm of new@example.com."
+			"alt": "The Email Canary option: alerts go to you@example.com, the text Waiting for the confirm of new@example.com, the Resend button with the time it can be used again, and the field Send alerts to with new@example.com."
 		},
 		{
 			"id": "canary-off",
@@ -298,7 +301,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Email Canary is off.",
-			"alt": "The Email Canary area after a turn-off: Email Canary is off, the history is kept for 30 days, and the field Send alerts to with the button Turn on Email Canary."
+			"alt": "Where tests go after a turn-off: Your inbox is chosen, and the Email Canary option says Email Canary is off."
 		},
 		{
 			"id": "canary-failing",
@@ -319,7 +322,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Alerts do not reach the alert address.",
-			"alt": "The Email Canary area: alerts go to you@example.com, with the warning Email Canary: alerts do not reach you@example.com."
+			"alt": "The Email Canary option: alerts go to you@example.com, with the warning Email Canary: alerts do not reach you@example.com."
 		},
 		{
 			"id": "canary-problem",
@@ -337,10 +340,10 @@
 			"hide": [
 				"#wpadminbar"
 			],
-			"from": "#nanopost-email-check-connection",
-			"to": "#nanopost-email-check-connection",
+			"from": "#nanopost-email-check-status",
+			"to": "#nanopost-email-check-status",
 			"caption": "A test email that did not arrive.",
-			"alt": "The Email Canary area: the test email of a given time did not arrive; Email Check sent it, so it was probably lost or refused after that."
+			"alt": "The status banner: The last test did not arrive, with the time it was sent; Email Check sent it, so it was probably lost or refused after that; we emailed you@example.com."
 		},
 		{
 			"id": "canary-log",
@@ -360,8 +363,8 @@
 			],
 			"from": "#nanopost-email-check-log",
 			"to": "#nanopost-email-check-log",
-			"caption": "Recent tests, with the Email Check and Email Canary columns.",
-			"alt": "A table of recent tests: each row shows whether WordPress sent the test email and, for the newest ones, whether it arrived at nanoPost with its SPF, DKIM and DMARC labels."
+			"caption": "Recent tests, with what Email Canary saw.",
+			"alt": "A table of recent tests with the columns When, Result and Sent to: each row shows whether WordPress sent the test email and, for the newest ones, whether it arrived at nanoPost with its SPF, DKIM and DMARC labels."
 		},
 		{
 			"id": "canary-screen",
@@ -381,8 +384,8 @@
 			],
 			"from": "#wpbody-content .wrap h1",
 			"to": "#nanopost-email-check-settings",
-			"caption": "The plugin screen with its two areas, Email Check and Email Canary.",
-			"alt": "The plugin screen: the Email Check area with the last test, how the site sends, the schedule and the Send test now button; the Email Canary area with its state; and the settings."
+			"caption": "The plugin screen with Email Canary on.",
+			"alt": "The plugin screen: the status banner with the last test and the button Send test now, and the settings with Email Canary chosen under Where tests go and its state."
 		}
 	]
 }
