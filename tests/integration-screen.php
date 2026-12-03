@@ -7,7 +7,7 @@
  * @package NanoPost_Email_Check
  */
 
-// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited, Squiz.Commenting.InlineComment.InvalidEndChar
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals, WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase, WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- Test file, not shipped; DOM properties are camelCase.
 
 defined( 'ABSPATH' ) || exit;
 
