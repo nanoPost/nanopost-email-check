@@ -13,7 +13,7 @@
 		"set-version": "node bin/set-version.cjs"
 	},
 	"devDependencies": {
-		"@wordpress/env": "12.1.0",
+		"@wordpress/env": "12.2.0",
 		"playwright-core": "1.63.0"
 	},
 	"overrides": {
