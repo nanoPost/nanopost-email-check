@@ -32,8 +32,8 @@
 				"wp eval-file wp-content/plugins/nanopost-email-check/screenshots/scenes.php canary on"
 			],
 			"full": true,
-			"caption": "The plugin screen at Tools > Email Check: the status of the last test, the settings with where tests go, and the recent tests.",
-			"alt": "The plugin screen: Email is arriving, with the last test, the last arrival and its SPF, DKIM and DMARC labels; the settings, with Email Canary chosen under Where tests go; and the recent tests.",
+			"caption": "The plugin screen at Tools > Email Check: the status of the last test, the recent tests, and the settings with where tests go.",
+			"alt": "The plugin screen: Email is arriving, with the last test, the last arrival, its SPF, DKIM and DMARC labels and a link to what these results mean; the recent tests; and the settings, with Email Canary chosen under Where tests go.",
 			"block": [
 				"**/assets/proof.js*",
 				"**/assets/canary.js*"
@@ -92,7 +92,8 @@
 				"wp eval-file wp-content/plugins/nanopost-email-check/screenshots/scenes.php main"
 			],
 			"hide": [
-				"#wpadminbar"
+				"#wpadminbar",
+				"#nanopost-email-check-log"
 			],
 			"from": "#nanopost-email-check-status",
 			"to": "#nanopost-email-check-settings",
@@ -113,7 +114,10 @@
 			"from": "#nanopost-email-check-log",
 			"to": "#nanopost-email-check-log",
 			"caption": "Recent tests: tests that were sent, and two that could not be sent, with the SMTP error.",
-			"alt": "A table of recent tests. Two rows say Could not send, with SMTP Error: Could not authenticate; the rest say Sent."
+			"alt": "A table of recent tests. Two rows say Could not send, with SMTP Error: Could not authenticate; the rest say Sent.",
+			"click": [
+				".npec-more button"
+			]
 		},
 		{
 			"id": "help-notice-failed",
@@ -182,7 +186,10 @@
 			"from": "#nanopost-email-check-log",
 			"to": "#nanopost-email-check-log",
 			"caption": "Overview: recent tests, with a failure and the recovery.",
-			"alt": "A table of recent tests: daily tests were sent, two could not be sent with SMTP Error: Could not authenticate, then a manual test was sent and daily tests were sent again."
+			"alt": "A table of recent tests: daily tests were sent, two could not be sent with SMTP Error: Could not authenticate, then a manual test was sent and daily tests were sent again.",
+			"click": [
+				".npec-more button"
+			]
 		},
 		{
 			"id": "overview-alert",
@@ -260,7 +267,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Alerts are off until you confirm.",
-			"alt": "The Email Canary option: Alerts are OFF until you confirm, we sent an email to you@example.com, the time when the 24 hours end, the Resend button, and the field Send alerts to for another address."
+			"alt": "The Email Canary option: Alerts are OFF until you confirm, open the email we sent to you@example.com and click its confirm link, the time when the 24 hours end, the Resend button, and the field Send alerts to for another address."
 		},
 		{
 			"id": "canary-change",
@@ -281,7 +288,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "A new alert address waits for its confirm.",
-			"alt": "The Email Canary option: alerts go to you@example.com, the text Waiting for the confirm of new@example.com, the Resend button with the time it can be used again, and the field Send alerts to with new@example.com."
+			"alt": "The Email Canary option: alerts go to you@example.com, the text New alert address: new@example.com with the step to confirm it, the Resend button with the time it can be used again, and the field Send alerts to with new@example.com."
 		},
 		{
 			"id": "canary-off",
@@ -323,7 +330,7 @@
 			"from": "#nanopost-email-check-connection",
 			"to": "#nanopost-email-check-connection",
 			"caption": "Alerts do not reach the alert address.",
-			"alt": "The Email Canary option: alerts go to you@example.com, with the warning Email Canary: alerts do not reach you@example.com."
+			"alt": "The Email Canary option: Email Canary is on, with the warning Alerts do not reach you@example.com. Enter another address below and save."
 		},
 		{
 			"id": "canary-problem",
@@ -386,7 +393,7 @@
 			"from": "#wpbody-content .wrap h1",
 			"to": "#nanopost-email-check-settings",
 			"caption": "The plugin screen with Email Canary on.",
-			"alt": "The plugin screen: the status banner with the last test and the button Send test now, and the settings with Email Canary chosen under Where tests go and its state."
+			"alt": "The plugin screen: the status banner with the last test and the button Send test now, the recent tests, and the settings with Email Canary chosen under Where tests go and its state."
 		}
 	]
 }

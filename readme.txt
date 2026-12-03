@@ -194,7 +194,7 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 
 == Screenshots ==
 
-1. The plugin screen at Tools > Email Check: the status of the last test, the settings with where tests go, and the recent tests.
+1. The plugin screen at Tools > Email Check: the status of the last test, the recent tests, and the settings with where tests go.
 2. With the optional Email Canary on: the test email goes from Email Check through your mail service to Email Canary, nanoPost's receiving server, which records its arrival and its SPF, DKIM and DMARC results.
 3. Email Canary over time: tests arrive, one does not arrive and an alert goes out, reminders by email follow after 1, 3 and 7 days, and one message says when the tests arrive again.
 4. The notice in wp-admin when the site could not send its test email, with a link to decode the error.
@@ -202,6 +202,17 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 6. An alert in a chat app when the site could not send its test email, sent through the optional webhook.
 
 == Changelog ==
+
+= 1.11.0 =
+* Recent tests now come first, under the status, with the newest 5 tests. "Show all" opens the rest. On a phone, each test shows as a short stack, with no sideways scroll.
+* When scheduled tests have stopped, the status says so in its title, in amber, not "Email is sending."
+* The status says "Last test", also when the last test could not be sent.
+* Email Canary: an alert address that alerts do not reach is now a warning, with the step to fix it, and is no longer listed under "Alerts go to".
+* Email Canary: the SPF, DKIM and DMARC labels link to what these results mean. Each missing test has a "What to do" link.
+* Email Canary: the confirm notes start with the step to take: open the email and click its confirm link.
+* Email Canary: while it is off, "Open in nanoPost" stays in sight, and the side box offers "Turn it on again".
+* "Send test alert" sends to the saved webhook URL. While the field holds another URL, the button waits until you save.
+* The side box button can be reached with the keyboard.
 
 = 1.10.0 =
 * A new plugin screen. A status banner at the top says how the last test went: sent, arrived, or not arrived, with the last and next test and "Send test now".
