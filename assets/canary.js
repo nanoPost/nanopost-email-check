@@ -41,6 +41,7 @@
 			}
 			if ( log && 'string' === typeof answer.data.log ) {
 				log.innerHTML = answer.data.log;
+				document.dispatchEvent( new window.Event( 'npec:log' ) );
 			}
 		} )
 		.catch( function () {} );

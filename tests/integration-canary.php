@@ -396,7 +396,7 @@ $np_set(
 	)
 );
 $np_html = np_notices();
-np_assert( false !== strpos( $np_html, 'Email Canary: alerts are OFF until you confirm.' ) && false !== strpos( $np_html, 'We sent an email to owner@example.com.' ), 'not confirmed: a notice that stays on other wp-admin pages', $np_html );
+np_assert( false !== strpos( $np_html, 'Email Canary: alerts are OFF until you confirm.' ) && false !== strpos( $np_html, 'Open the email we sent to owner@example.com and click its confirm link.' ), 'not confirmed: a notice that stays on other wp-admin pages', $np_html );
 
 np_app_connect( array( 'home_url' => 'https://elsewhere.example' ) );
 np_assert( false === strpos( np_notices(), 'Email Canary' ), 'not connected: no Email Canary notice' );
@@ -515,7 +515,9 @@ $np_set(
 $np_html = np_notices();
 np_assert( false !== strpos( $np_html, 'Email Canary: alerts do not reach owner@example.com.' ) && false === strpos( $np_html, 'other@example.com' ), 'a failing alert address: a notice on other wp-admin pages too', $np_html );
 $np_area = np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
-np_assert( false !== strpos( $np_area, 'Email Canary: alerts do not reach owner@example.com.' ) && false !== strpos( $np_area, 'other@example.com (Open nanoPost to see.)' ), 'alert address states: "failing" says so, an unknown one says "Open nanoPost to see"', $np_area );
+np_assert( false !== strpos( $np_area, 'Alerts do not reach owner@example.com. Enter another address below and save.' ) && false !== strpos( $np_area, 'other@example.com (Open nanoPost to see.)' ), 'alert address states: "failing" says so with the next step, an unknown one says "Open nanoPost to see"', $np_area );
+np_assert( 1 === preg_match( '/Alerts go to ([^.]*)\./', $np_area, $np_m ) && false === strpos( $np_m[1], 'owner@example.com' ), 'a failing address is not listed under "Alerts go to"', $np_area );
+np_assert( 1 === np_xpath( np_render_screen() )->query( '//div[@id="nanopost-email-check-canary"]//div[contains(@class,"notice-warning") and contains(@class,"nanopost-email-check-failing")]' )->length, 'a failing address is a warning, not plain text' );
 
 // The cells for the other states.
 NanoPost_Email_Check_Log::update_test( $np_r->test_id, array( 'arrival' => 'unknown' ) );

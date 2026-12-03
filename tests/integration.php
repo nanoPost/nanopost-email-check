@@ -1088,6 +1088,7 @@ require __DIR__ . '/integration-config.php';
 require __DIR__ . '/integration-app.php';
 require __DIR__ . '/integration-canary.php';
 require __DIR__ . '/integration-key.php';
+require __DIR__ . '/integration-screen.php';
 
 // ---------------------------------------------------------------------------------------
 np_section( 'Uninstall' );

@@ -115,6 +115,7 @@ class NanoPost_Email_Check_Help {
 	const CANARY_STOP    = 'stop-watching';
 	const CANARY_SENT    = 'what-is-sent-to-nanopost';
 	const CANARY_KEY     = 'turn-on-with-an-account-key';
+	const CANARY_MISSING = 'when-a-test-email-does-not-arrive';
 
 	/**
 	 * A part of the Email Canary help page.
@@ -125,6 +126,58 @@ class NanoPost_Email_Check_Help {
 	 */
 	public static function canary( $anchor, $place = '' ) {
 		return self::url( 'canary/', $place, $anchor );
+	}
+
+	/**
+	 * The SPF, DKIM and DMARC results page, at the part for the first result that is not a
+	 * pass (all passed: the part for that). Anchors agreed with the help pages; do not
+	 * rename.
+	 *
+	 * @param array  $results Array with spf, dkim and dmarc.
+	 * @param string $place   Where the link is shown.
+	 * @return string
+	 */
+	public static function auth_results( $results, $place = '' ) {
+		foreach ( array( 'spf', 'dkim', 'dmarc' ) as $method ) {
+			$value = isset( $results[ $method ] ) ? (string) $results[ $method ] : '';
+			if ( 'pass' === $value ) {
+				continue;
+			}
+			switch ( $value ) {
+				case 'fail':
+					$anchor = $method . '-did-not-pass';
+					break;
+				case 'softfail':
+					$anchor = 'spf-soft-fail';
+					break;
+				case 'none':
+					$anchor = 'dkim' === $method ? 'dkim-not-signed' : $method . '-no-record';
+					break;
+				default:
+					$anchor = 'other-results';
+			}
+			return self::url( 'auth-results/', $place, $anchor );
+		}
+		return self::url( 'auth-results/', $place, 'spf-dkim-or-dmarc-passed' );
+	}
+
+	/**
+	 * Help for a refusal reason from Email Canary (refused_*), or '' for another reason.
+	 *
+	 * @param string $reason Reason code.
+	 * @param string $place  Where the link is shown.
+	 * @return string
+	 */
+	public static function refusal( $reason, $place = '' ) {
+		$anchors = array(
+			'refused_reverse_dns' => 'refused-reverse-dns',
+			'refused_blocklist'   => 'refused-blocklist',
+			'refused_spf'         => 'refused-spf',
+			'refused_dmarc'       => 'refused-dmarc',
+			'refused_spam'        => 'refused-spam',
+			'refused_size'        => 'refused-message-size',
+		);
+		return isset( $anchors[ $reason ] ) ? self::url( 'auth-results/', $place, $anchors[ $reason ] ) : '';
 	}
 
 	/**

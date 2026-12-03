@@ -553,7 +553,7 @@ $np_x = np_xpath( np_render_screen() );
 np_assert( 1 === $np_x->query( '//form[@id="nanopost-email-check-settings"]/input[@name="action" and @value="' . NanoPost_Email_Check_Admin::SAVE_ACTION . '"]' )->length, 'the settings form posts the save action' );
 np_assert( 1 === $np_x->query( '//input[@type="radio" and @name="nanopost_email_check_where" and @value="inbox" and @checked]' )->length && 1 === $np_x->query( '//div[@id="nanopost-email-check-connection"]//input[@type="radio" and @value="canary" and not(@checked)]' )->length, 'off: "Your inbox" is chosen, Email Canary is offered' );
 np_assert( 1 === $np_x->query( '//input[@type="hidden" and @name="nanopost_email_check_where_seen" and @value="inbox"]' )->length, 'off: the form carries the choice it was drawn with' );
-np_assert( 1 === $np_x->query( '//aside[@id="nanopost-email-check-offer"]//label[@for="nanopost_email_check_where_canary"]' )->length, 'off: the side box selects the Email Canary option' );
+np_assert( 1 === $np_x->query( '//aside[@id="nanopost-email-check-offer"]//a[@href="#nanopost_email_check_where_canary" and contains(@class,"npec-pick-canary") and .="Set it up"]' )->length, 'off: the side box button is a link (keyboard) to the Email Canary option' );
 np_assert( wp_get_current_user()->user_email === $np_x->query( '//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'off: the alert address is the logged-in user\'s email' );
 $np_text = $np_x->query( '//div[@id="nanopost-email-check-connection"]' )->item( 0 )->textContent;
 foreach ( array( 'the site address', 'the alert address above', 'time zone', 'test interval', 'webhook URL', 'plugin, WordPress and PHP', 'test ID, the time, how the test started', 'whether WordPress accepted the email', 'error text', '30 days' ) as $np_part ) {
@@ -625,7 +625,7 @@ np_assert( false !== strpos( NanoPost_Email_Check_Log::latest()->recipient, 'can
 $np_x = np_xpath( np_render_screen() );
 np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-proof"]' )->length, 'turn on: the proof box shows' );
 $np_area = $np_x->query( '//div[@id="nanopost-email-check-canary"]' )->item( 0 )->textContent;
-np_assert( false !== strpos( $np_area, 'Alerts are OFF until you confirm.' ) && false !== strpos( $np_area, 'We sent an email to owner@example.com.' ), 'not confirmed: alerts are OFF, with the address', $np_area );
+np_assert( false !== strpos( $np_area, 'Alerts are OFF until you confirm.' ) && false !== strpos( $np_area, 'Open the email we sent to owner@example.com and click its confirm link.' ), 'not confirmed: alerts are OFF, with the address', $np_area );
 np_assert( 1 === $np_x->query( '//div[@id="nanopost-email-check-canary"]//button[contains(., "Resend")]' )->length && 1 === $np_x->query( '//form[@id="nanopost-email-check-resend"]/input[@name="alert_email" and @value="owner@example.com"]' )->length, 'not confirmed: Resend, and the resend form outside the settings form' );
 np_assert( 0 === $np_x->query( '//form[@id="nanopost-email-check-settings"]//form' )->length, 'not confirmed: the forms are not nested' );
 np_assert( 'owner@example.com' === $np_x->query( '//div[@id="nanopost-email-check-connection"]//input[@id="nanopost_email_check_alert_email"]' )->item( 0 )->getAttribute( 'value' ), 'not confirmed: the alert address field, for a change' );

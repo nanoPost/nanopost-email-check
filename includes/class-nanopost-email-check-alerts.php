@@ -304,7 +304,7 @@ class NanoPost_Email_Check_Alerts {
 		echo '<div class="notice notice-warning nanopost-email-check-notice-unconfirmed"><p><strong>';
 		echo esc_html__( 'Email Canary: alerts are OFF until you confirm.', 'nanopost-email-check' ) . '</strong> ';
 		/* translators: %s: email address. */
-		echo esc_html( sprintf( __( 'We sent an email to %s.', 'nanopost-email-check' ), NanoPost_Email_Check_Admin::alert_address( $block ) ) );
+		echo esc_html( sprintf( __( 'Open the email we sent to %s and click its confirm link.', 'nanopost-email-check' ), NanoPost_Email_Check_Admin::alert_address( $block ) ) );
 		echo '</p>';
 		self::render_links( $key, array( NanoPost_Email_Check_Help::canary( NanoPost_Email_Check_Help::CANARY_CONFIRM, NanoPost_Email_Check_Help::PLACE_NOTICE_CANARY ) => __( 'Why confirm', 'nanopost-email-check' ) ) );
 		echo '</div>';
