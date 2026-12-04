@@ -42,14 +42,19 @@ if ( 'reset' === $scene ) {
 if ( 'alert' === $scene ) {
 	// The webhook text for a failure and for the recovery, as JSON for screenshots/alert.html.
 	// Changes nothing on the site. The address is a fake one.
-	$fake_home = static function () {
+	$fake_home  = static function () {
 		return 'https://example.com';
 	};
+	$fake_admin = static function ( $url, $path ) {
+		return 'https://example.com/wp-admin/' . ltrim( (string) $path, '/' );
+	};
 	add_filter( 'home_url', $fake_home );
+	add_filter( 'admin_url', $fake_admin, 10, 2 );
 	$hook = 'https://hooks.example.com/alerts';
 	$fail = NanoPost_Email_Check_Webhook::payload( new NanoPost_Email_Check_Result( 'wp_mail', 'scheduled', false, 'SMTP Error: Could not authenticate.' ), $hook );
 	$pass = NanoPost_Email_Check_Webhook::payload( new NanoPost_Email_Check_Result( 'wp_mail', 'manual', true ), $hook );
 	remove_filter( 'home_url', $fake_home );
+	remove_filter( 'admin_url', $fake_admin, 10 );
 	echo wp_json_encode(
 		array(
 			'fail' => $fail['text'],

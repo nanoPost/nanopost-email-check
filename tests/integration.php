@@ -492,6 +492,8 @@ np_assert( 0 === strpos( $np_req['args']['headers']['Content-Type'], 'applicatio
 np_assert( array( 'text', 'site', 'status', 'error', 'time' ) === array_keys( $np_body ), 'fields: text, site, status, error, time', array_keys( $np_body ) );
 np_assert( 'fail' === $np_body['status'] && home_url() === $np_body['site'], 'status fail, site is home URL', $np_body );
 np_assert( 0 === strpos( $np_body['text'], '[Email Check] ' . NanoPost_Email_Check_Webhook::site_name() . ' could not send its test email: ' ), 'fail text', $np_body['text'] );
+$np_details = "\nDetails: " . admin_url( 'tools.php?page=nanopost-email-check' );
+np_assert( substr( $np_body['text'], -strlen( $np_details ) ) === $np_details && 1 === substr_count( $np_body['text'], "\n" ), 'fail text: the last line links the plugin screen (contract, "Webhook texts")', $np_body['text'] );
 np_assert( (bool) preg_match( '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/', $np_body['time'] ), 'time is ISO 8601 UTC', $np_body['time'] );
 
 remove_filter( 'pre_wp_mail', '__return_false' );
@@ -501,6 +503,7 @@ NanoPost_Email_Check_Plugin::run_checks( 'scheduled' );
 np_assert( 3 === count( $GLOBALS['np_requests'] ), 'one recovery message, then quiet', count( $GLOBALS['np_requests'] ) );
 $np_body = json_decode( $GLOBALS['np_requests'][2]['args']['body'], true );
 np_assert( 'pass' === $np_body['status'] && '' === $np_body['error'], 'recovery: status pass, empty error', $np_body );
+np_assert( '[Email Check] ' . NanoPost_Email_Check_Webhook::site_name() . ' can send its test email again.' . $np_details === $np_body['text'], 'recovery text: the core sentence, then the Details line', $np_body['text'] );
 
 $np_state = NanoPost_Email_Check_Webhook::state();
 np_assert( ! empty( $np_state['last_delivery']['ok'] ) && '204 No Content' === $np_state['last_delivery']['detail'], 'last delivery recorded', $np_state['last_delivery'] );
@@ -897,6 +900,7 @@ np_outcome( array( 'NanoPost_Email_Check_Admin', 'handle_test_alert' ) );
 delete_transient( NanoPost_Email_Check_Admin::TEST_ALERT_LOCK );
 $np_body = json_decode( end( $GLOBALS['np_requests'] )['args']['body'], true );
 np_assert( array( 'text' ) === array_keys( $np_body ) && 0 === strpos( $np_body['text'], '[Email Check] Test alert' ), 'test alert: Google Chat gets only the text', $np_body );
+np_assert( "\nDetails: " . admin_url( 'tools.php?page=nanopost-email-check' ) === substr( $np_body['text'], strpos( $np_body['text'], "\n" ) ), 'test alert: ends with the Details line, as a real alert does', $np_body['text'] );
 
 // Rating link: one quiet line on the plugin screen, no notice.
 $np_x    = np_xpath( np_render_screen() );

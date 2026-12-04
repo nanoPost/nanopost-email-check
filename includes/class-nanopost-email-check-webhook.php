@@ -126,6 +126,7 @@ class NanoPost_Email_Check_Webhook {
 				/* translators: 1: site address without https://, 2: error text. */
 				: sprintf( __( '[Email Check] A check failed on %1$s: %2$s', 'nanopost-email-check' ), $name, self::escape_markup( $result->error_message() ) );
 		}
+		$text .= self::details_line();
 
 		if ( self::is_google_chat( $url ) ) {
 			return array( 'text' => $text );
@@ -138,6 +139,17 @@ class NanoPost_Email_Check_Webhook {
 			'error'  => $result->passed ? '' : $result->error_message(),
 			'time'   => gmdate( 'c', $result->time ),
 		);
+	}
+
+	/**
+	 * The last line of every message: a link to the plugin screen, so the alert gives a way
+	 * to act (contract, "Webhook texts"). Escaped like the rest of the text.
+	 *
+	 * @return string "\n" and the line.
+	 */
+	public static function details_line() {
+		/* translators: %s: URL of the plugin screen in wp-admin. */
+		return "\n" . self::escape_markup( sprintf( __( 'Details: %s', 'nanopost-email-check' ), NanoPost_Email_Check_Admin::page_url() ) );
 	}
 
 	/**
@@ -183,7 +195,7 @@ class NanoPost_Email_Check_Webhook {
 	public static function test_payload( $url ) {
 		$site = home_url();
 		/* translators: %s: site address without https://. */
-		$text = sprintf( __( '[Email Check] Test alert from %s. This is only a test of the webhook. No check failed.', 'nanopost-email-check' ), self::site_name() );
+		$text = sprintf( __( '[Email Check] Test alert from %s. This is only a test of the webhook. No check failed.', 'nanopost-email-check' ), self::site_name() ) . self::details_line();
 
 		if ( self::is_google_chat( $url ) ) {
 			return array( 'text' => $text );

@@ -173,11 +173,11 @@ The test emails go to Email Canary's address for the site instead of the recipie
 
 = Webhook (optional) =
 
-When you enter a webhook URL, the plugin sends an HTTP POST to that URL when a check fails, and once when checks pass again after a failure. The JSON body holds a short text line, the site address, the status (fail or pass), the error text and the time of the check. For a Google Chat URL, only the text line is sent. The request goes only to the URL you enter, and it is governed by the terms and privacy policy of the service that URL belongs to. Leave the field empty to send nothing.
+When you enter a webhook URL, the plugin sends an HTTP POST to that URL when a check fails, and once when checks pass again after a failure. The JSON body holds a short text that ends with a link to the plugin screen in your wp-admin, the site address, the status (fail or pass), the error text and the time of the check. For a Google Chat URL, only the text is sent. The request goes only to the URL you enter, and it is governed by the terms and privacy policy of the service that URL belongs to. Leave the field empty to send nothing.
 
-The "Send test alert" button on the plugin screen, or `wp email-check test-alert`, sends one test message to the webhook URL, only when you use it. Its text says that it is a test and that no check failed. It has the same fields as a failure message, plus `"test": true`, so a receiver can handle it like a real alert or skip it. Real alerts do not have the `test` field. For a Google Chat URL, only the text line is sent. Example:
+The "Send test alert" button on the plugin screen, or `wp email-check test-alert`, sends one test message to the webhook URL, only when you use it. Its text says that it is a test and that no check failed. It has the same fields as a failure message, plus `"test": true`, so a receiver can handle it like a real alert or skip it. Real alerts do not have the `test` field. For a Google Chat URL, only the text is sent. Example:
 
-`{"text": "[Email Check] Test alert from example.com. This is only a test of the webhook. No check failed.", "site": "https://example.com", "status": "fail", "error": "Test alert. No check failed.", "time": "2026-11-24T09:30:00+00:00", "test": true}`
+`{"text": "[Email Check] Test alert from example.com. This is only a test of the webhook. No check failed.\nDetails: https://example.com/wp-admin/tools.php?page=nanopost-email-check", "site": "https://example.com", "status": "fail", "error": "Test alert. No check failed.", "time": "2026-11-24T09:30:00+00:00", "test": true}`
 
 The setup help names these services. The plugin sends to them only when you enter one of their webhook URLs:
 
@@ -202,6 +202,9 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 6. An alert in a chat app when the site could not send its test email, sent through the optional webhook.
 
 == Changelog ==
+
+= 1.12.0 =
+* Chat alerts: each webhook message (a failure, the recovery and the test alert) now ends with a second line, "Details:" and a link to the plugin screen in your wp-admin, so you can go from the alert to the results in one click. The JSON fields do not change.
 
 = 1.11.0 =
 * Recent tests now come first, under the status, with the newest 5 tests. "Show all" opens the rest. On a phone, each test shows as a short stack, with no sideways scroll.

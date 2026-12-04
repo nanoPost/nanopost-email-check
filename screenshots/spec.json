@@ -81,7 +81,7 @@
 			"to": "#card",
 			"pad": 56,
 			"caption": "An alert in a chat app when the site could not send its test email, sent through the optional webhook.",
-			"alt": "A chat channel with two messages from Email Check: example.com could not send its test email, with SMTP Error: Could not authenticate, then example.com can send its test email again."
+			"alt": "A chat channel with two messages from Email Check: example.com could not send its test email, with SMTP Error: Could not authenticate, then example.com can send its test email again. Each message ends with Details and a link to the plugin screen."
 		},
 		{
 			"id": "help-status-settings",
@@ -201,7 +201,7 @@
 			"to": "#card",
 			"pad": 24,
 			"caption": "Overview: the webhook alert in a chat app, for a failure and the recovery.",
-			"alt": "A chat channel with two messages from Email Check: example.com could not send its test email, with SMTP Error: Could not authenticate, then example.com can send its test email again."
+			"alt": "A chat channel with two messages from Email Check: example.com could not send its test email, with SMTP Error: Could not authenticate, then example.com can send its test email again. Each message ends with Details and a link to the plugin screen."
 		},
 		{
 			"id": "canary-offer",

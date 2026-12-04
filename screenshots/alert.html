@@ -59,7 +59,7 @@
 		font-weight: 600;
 	}
 	.time { color: #646970; font-size: 12px; }
-	.text { margin-top: 2px; word-break: break-word; }
+	.text { margin-top: 2px; word-break: break-word; white-space: pre-line; }
 	.text a { color: #2271b1; text-decoration: none; }
 	.compose {
 		margin: 8px 20px 20px;
@@ -95,8 +95,8 @@
 <script>
 	// Sample text, used only when the page is opened without shoot.cjs.
 	var data = window.shotData || {
-		fail: 'Email check failed on https://example.com: SMTP Error: Could not authenticate.',
-		pass: 'Email check passed again on https://example.com.'
+		fail: '[Email Check] example.com could not send its test email: SMTP Error: Could not authenticate.\nDetails: https://example.com/wp-admin/tools.php?page=nanopost-email-check',
+		pass: '[Email Check] example.com can send its test email again.\nDetails: https://example.com/wp-admin/tools.php?page=nanopost-email-check'
 	};
 	// Show the text as a chat app does: plain text, with web addresses as links.
 	document.querySelectorAll('[data-key]').forEach(function (el) {
