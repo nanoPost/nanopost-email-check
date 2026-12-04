@@ -136,6 +136,11 @@ $np_key_f   = static function () use ( &$np_key_now ) {
 	return $np_key_now;
 };
 add_filter( 'nanopost_email_check_account_key', $np_key_f, 99 );
+// The key connects only from a public site address; the CI site is localhost.
+$np_key_home = static function () {
+	return 'https://shop.example.com';
+};
+add_filter( 'home_url', $np_key_home );
 // The old key's connect timed out: its token stays pending, and it waits an hour.
 NanoPost_Email_Check_Connection::begin( 'key:' . NanoPost_Email_Check_Key::fingerprint( 'key-old' ), '' );
 update_option(
@@ -152,5 +157,6 @@ np_assert( '' === NanoPost_Email_Check_Key::blocked_reason(), 'a new key is not 
 NanoPost_Email_Check_Connection::begin( 'owner@example.com' );
 np_assert( 'connected' === NanoPost_Email_Check_Key::blocked_reason(), 'a pending "Turn on" with an address still blocks the key', NanoPost_Email_Check_Key::blocked_reason() );
 remove_filter( 'nanopost_email_check_account_key', $np_key_f, 99 );
+remove_filter( 'home_url', $np_key_home );
 NanoPost_Email_Check_Key::forget();
 np_reset();
