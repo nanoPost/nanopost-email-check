@@ -99,9 +99,16 @@ class NanoPost_Email_Check_App {
 		}
 		$result = self::request( 'POST', '/connect', $body, self::TIMEOUT_LONG, true, false, $token );
 
-		if ( $result['ok'] && ! NanoPost_Email_Check_Connection::save_from_connect( $result['body'], $hash ) ) {
-			$result['ok']    = false;
-			$result['error'] = 'bad_answer';
+		if ( $result['ok'] && ! NanoPost_Email_Check_Connection::save_from_connect( $result['body'], $hash, $token ) ) {
+			$result['ok'] = false;
+			// A newer connect replaced the token while this call waited: its answer is not
+			// this site's connection any more.
+			if ( NanoPost_Email_Check_Connection::get()['token'] !== $token ) {
+				$result['error']   = 'superseded';
+				$result['message'] = __( 'another save started at the same time', 'nanopost-email-check' );
+			} else {
+				$result['error'] = 'bad_answer';
+			}
 			self::log( 'POST', '/connect', $result );
 		}
 		if ( $result['ok'] ) {

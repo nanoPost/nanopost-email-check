@@ -122,13 +122,20 @@ class NanoPost_Email_Check_Connection {
 	 *
 	 * @param array  $answer    Decoded answer: address, check_url, check.
 	 * @param string $site_hash Hash of the site settings the connect call carried.
-	 * @return bool False when the answer lacks a valid address or no token is pending.
+	 * @param string $token     The token the call was sent with.
+	 * @return bool False when the answer lacks a valid address, or when the stored token is
+	 *              no longer the one the call carried.
 	 */
-	public static function save_from_connect( $answer, $site_hash ) {
-		$answer  = is_array( $answer ) ? $answer : array();
+	public static function save_from_connect( $answer, $site_hash, $token ) {
+		$answer = is_array( $answer ) ? $answer : array();
+		// Read from the database, not the cache: another request may have begun a newer
+		// connect while this one waited for its answer.
+		wp_cache_delete( self::OPTION, 'options' );
 		$current = self::get();
 		$address = isset( $answer['address'] ) && is_string( $answer['address'] ) ? $answer['address'] : '';
-		if ( '' === $current['token'] || ! is_email( $address ) ) {
+		// The answer belongs to the token it was sent with. When a newer connect replaced
+		// that token, this answer's address must not be paired with the newer token.
+		if ( '' === $current['token'] || ! hash_equals( $current['token'], (string) $token ) || ! is_email( $address ) ) {
 			return false;
 		}
 		update_option(

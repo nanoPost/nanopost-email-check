@@ -203,6 +203,13 @@ The plugin screen and notices link to help pages on nanopo.st. These are plain l
 
 == Changelog ==
 
+= 1.12.1 =
+* Fixed: deleting the plugin on a copy of a connected site (for example a staging copy at another address) could stop the Email Canary of the original site. The copy now leaves it alone.
+* Fixed: when two saves turned on Email Canary at the same moment, the site could keep the answer of the older one with the token of the newer one. The older answer is now refused.
+* Fixed: a late answer from Email Canary could set a test that had arrived back to "No result yet", or change the "Open in nanoPost" link. Older answers now change nothing.
+* Fixed: after an account key in wp-config.php was replaced while the old key's connect was pending, the new key did not turn Email Canary on by itself.
+* Fixed: the status could say "Email is arriving." from an arrival result that was days old. Only a current result counts now.
+
 = 1.12.0 =
 * Chat alerts: each webhook message (a failure, the recovery and the test alert) now ends with a second line, "Details:" and a link to the plugin screen in your wp-admin, so you can go from the alert to the results in one click. The JSON fields do not change.
 

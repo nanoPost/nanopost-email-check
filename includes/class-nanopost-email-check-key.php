@@ -23,7 +23,8 @@ class NanoPost_Email_Check_Key {
 	/**
 	 * What the plugin keeps about the key: tried (hash of key and site address, after a
 	 * definite answer), error (invalid_key or canary_exists, with the hash it belongs to),
-	 * next_try (Unix time, after a failure that may pass). Not autoloaded.
+	 * next_try (Unix time, after a failure that may pass) and waiting_for (the hash of the
+	 * key that waits). Not autoloaded.
 	 */
 	const OPTION = 'nanopost_email_check_key_state';
 
@@ -85,9 +86,10 @@ class NanoPost_Email_Check_Key {
 		$stored = get_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
 		return array(
-			'tried'    => isset( $stored['tried'] ) && is_string( $stored['tried'] ) ? $stored['tried'] : '',
-			'error'    => isset( $stored['error'] ) && is_string( $stored['error'] ) ? $stored['error'] : '',
-			'next_try' => isset( $stored['next_try'] ) ? (int) $stored['next_try'] : 0,
+			'tried'       => isset( $stored['tried'] ) && is_string( $stored['tried'] ) ? $stored['tried'] : '',
+			'error'       => isset( $stored['error'] ) && is_string( $stored['error'] ) ? $stored['error'] : '',
+			'next_try'    => isset( $stored['next_try'] ) ? (int) $stored['next_try'] : 0,
+			'waiting_for' => isset( $stored['waiting_for'] ) && is_string( $stored['waiting_for'] ) ? $stored['waiting_for'] : '',
 		);
 	}
 
@@ -105,9 +107,10 @@ class NanoPost_Email_Check_Key {
 			return 'connected';
 		}
 		// A pending "Turn on" with an address (an owner's click whose answer was lost) is the
-		// owner's: the key does not replace it. A pending key connect retries with its token.
+		// owner's: the key does not replace it. A pending connect with this key retries with
+		// its token; one with an older key (the owner replaced the key) gives way to this one.
 		$pending = NanoPost_Email_Check_Connection::get();
-		if ( '' !== $pending['token'] && 'key:' . self::fingerprint( $key ) !== $pending['pending_for'] ) {
+		if ( '' !== $pending['token'] && 0 !== strpos( $pending['pending_for'], 'key:' ) ) {
 			return 'connected';
 		}
 		if ( ! NanoPost_Email_Check_Admin::site_is_public() ) {
@@ -125,7 +128,8 @@ class NanoPost_Email_Check_Key {
 		if ( '' !== NanoPost_Email_Check_Connection::ended_reason() ) {
 			return 'ended';
 		}
-		if ( $state['next_try'] > time() ) {
+		// The wait after a failure is for the key that failed: a new key does not wait.
+		if ( $state['next_try'] > time() && ( '' === $state['waiting_for'] || self::fingerprint( $key ) === $state['waiting_for'] ) ) {
 			return 'waiting';
 		}
 		return '';
@@ -178,7 +182,10 @@ class NanoPost_Email_Check_Key {
 				delete_option( NanoPost_Email_Check_Connection::OPTION );
 			}
 		} else {
-			$state = array( 'next_try' => time() + self::RETRY_AFTER );
+			$state = array(
+				'next_try'    => time() + self::RETRY_AFTER,
+				'waiting_for' => $print,
+			);
 		}
 		update_option( self::OPTION, $state, false );
 		return $call;

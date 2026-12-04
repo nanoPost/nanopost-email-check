@@ -1092,6 +1092,7 @@ require __DIR__ . '/integration-config.php';
 require __DIR__ . '/integration-app.php';
 require __DIR__ . '/integration-canary.php';
 require __DIR__ . '/integration-key.php';
+require __DIR__ . '/integration-races.php';
 require __DIR__ . '/integration-screen.php';
 
 // ---------------------------------------------------------------------------------------
@@ -1129,6 +1130,12 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 require NANOPOST_EMAIL_CHECK_DIR . 'uninstall.php';
 $np_calls = np_app_take();
 np_assert( 1 === count( $np_calls ) && 'DELETE' === $np_calls[0]['method'] && '/connection' === $np_calls[0]['path'] && 'Bearer tok-123' === $np_calls[0]['headers']['Authorization'] && 5 === $np_calls[0]['timeout'], 'uninstall: DELETE /connection with the token, 5 seconds', $np_calls );
+// A copy of a connected site (another address) holds the original's token: deleting the
+// plugin there must not end the original's canary.
+np_app_connect( array( 'home_url' => 'https://production.example' ) );
+nanopost_email_check_uninstall_disconnect();
+np_assert( array() === np_app_take(), 'uninstall on a copy at another address: no call with the copied token' );
+delete_option( NanoPost_Email_Check_Connection::OPTION );
 wp_cache_flush();
 $np_left = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->options WHERE option_name LIKE 'nanopost\\_email\\_check%'" );
 np_assert( 0 === $np_left, 'no options left', $np_left );

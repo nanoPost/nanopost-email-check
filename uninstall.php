@@ -9,7 +9,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 /**
  * Tell nanoPost that this site's connection ends (best effort, 5 seconds). Runs only on a
- * site the owner connected. The plugin's classes are not loaded here. On a network, calls
+ * site the owner connected, at the address it was connected from. The plugin's classes are not loaded here. On a network, calls
  * stop 20 seconds after the first one, so a large network does not time out. (WordPress
  * includes this file inside a function, so the start time is kept in a static variable.)
  */
@@ -20,6 +20,11 @@ function nanopost_email_check_uninstall_disconnect() {
 	}
 	$connection = get_option( 'nanopost_email_check_connection', array() );
 	if ( ! is_array( $connection ) || empty( $connection['token'] ) || ! is_string( $connection['token'] ) || time() >= $deadline ) {
+		return;
+	}
+	// A copy of a connected site (staging, a clone) holds the original's token. Deleting the
+	// plugin there must not end the original's canary: the same site check as at run time.
+	if ( ! empty( $connection['home_url'] ) && is_string( $connection['home_url'] ) && untrailingslashit( $connection['home_url'] ) !== untrailingslashit( home_url() ) ) {
 		return;
 	}
 	$base    = defined( 'NANOPOST_EMAIL_CHECK_APP_URL' ) && is_string( NANOPOST_EMAIL_CHECK_APP_URL ) && '' !== NANOPOST_EMAIL_CHECK_APP_URL ? untrailingslashit( NANOPOST_EMAIL_CHECK_APP_URL ) : 'https://app.nanopo.st/api/v1';

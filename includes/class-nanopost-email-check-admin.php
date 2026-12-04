@@ -1541,7 +1541,9 @@ class NanoPost_Email_Check_Admin {
 
 		$problems = NanoPost_Email_Check_Canary::problems( $block );
 		$arrival  = null !== $block ? $block['last_arrival'] : null;
-		$arrived  = null !== $block && 'arrived' === $block['arrival'] && null !== $arrival && $arrival['received_at'] > 0 && ! NanoPost_Email_Check_Canary::cannot_tell( $block );
+		// Only a fresh block proves arrival: an old one (its deadline passed with no newer
+		// state) says nothing about the tests since. Its date shows in the Email Canary part.
+		$arrived = null !== $block && 'arrived' === $block['arrival'] && null !== $arrival && $arrival['received_at'] > 0 && ! NanoPost_Email_Check_Canary::cannot_tell( $block ) && ! NanoPost_Email_Check_Canary::is_old( $block );
 
 		if ( null === $latest ) {
 			$state = 'none';

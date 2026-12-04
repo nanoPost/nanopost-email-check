@@ -94,8 +94,9 @@ class NanoPost_Email_Check_Canary {
 
 	/**
 	 * Take the block from an answer of the app, when it has one. An older block (by
-	 * observed_at) does not replace a newer one, so answers in the wrong order do no harm.
-	 * The last_test of the block also fills its row in the log.
+	 * observed_at) does not replace a newer one, so answers in the wrong order do no harm:
+	 * it changes nothing, not the log and not the page link either. The last_test of a
+	 * block that is taken also fills its row in the log.
 	 *
 	 * @param array $body Decoded answer.
 	 * @return bool True when the answer had a block.
@@ -106,15 +107,17 @@ class NanoPost_Email_Check_Canary {
 		}
 		$block   = self::normalize( $body['check'] );
 		$current = self::block();
-		if ( null === $current || $block['observed_at'] >= $current['observed_at'] ) {
-			update_option(
-				self::OPTION,
-				array(
-					'block'  => $block,
-					'got_at' => time(),
-				)
-			);
+		if ( null !== $current && $block['observed_at'] < $current['observed_at'] ) {
+			// A late answer: the stored block is newer, and so are its log row and link.
+			return true;
 		}
+		update_option(
+			self::OPTION,
+			array(
+				'block'  => $block,
+				'got_at' => time(),
+			)
+		);
 		if ( null !== $block['last_test'] ) {
 			self::record_test( $block['last_test'] );
 		}
@@ -353,9 +356,10 @@ class NanoPost_Email_Check_Canary {
 		if ( '' === $test['test_id'] ) {
 			return;
 		}
-		// During our own outage the app answers "unknown". That never replaces a result the
-		// row already has: an old test stays "arrived" or "did not arrive".
-		if ( 'unknown' === $test['arrival'] ) {
+		// During our own outage the app answers "unknown", and a late answer can still say
+		// "waiting". Neither replaces a result the row already has: a test that arrived or
+		// did not arrive stays so.
+		if ( in_array( $test['arrival'], array( 'unknown', 'waiting', '' ), true ) ) {
 			foreach ( NanoPost_Email_Check_Log::all() as $row ) {
 				if ( $test['test_id'] === $row->test_id && isset( $row->canary['arrival'] ) && in_array( $row->canary['arrival'], array( 'arrived', 'missing' ), true ) ) {
 					return;
